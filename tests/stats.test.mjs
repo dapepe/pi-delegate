@@ -240,3 +240,17 @@ test('markdown reports unknown denominators and stable project identity', t => {
   assert.match(markdown, /assessed/);
   assert.match(markdown, /Observational evidence/);
 });
+
+test('insights aggregates only listed projects with host and provider filters', async t => {
+  const { statsMain } = await import('../scripts/stats.mjs');
+  const { base, repo } = fixture(t);
+  const all = ['insights', '--all-projects', '--period', 'all'];
+  assert.throws(() => statsMain(all, { home: base }), /projects.json/);
+  writeJson(path.join(base, '.config/pi/projects.json'), [repo]);
+  const filtered = statsMain([...all, '--host', 'codex', '--provider', 'openrouter'], { home: base });
+  assert.ok(filtered.summary.rows > 0);
+  assert.deepEqual(filtered.selection.filters, { host: 'codex', provider: 'openrouter' });
+  assert.equal(statsMain([...all, '--host', 'antigravity'], { home: base }).summary.rows, 0);
+  assert.equal(statsMain([...all, '--provider', 'other'], { home: base }).costs.request_count, 0);
+  assert.throws(() => statsMain([...all, '--repo', repo], { home: base }), /explicit project/);
+});

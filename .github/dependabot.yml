@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      pi-sdk:
+        patterns: ["@earendil-works/*"]
     open-pull-requests-limit: 5
   - package-ecosystem: github-actions
     directory: /

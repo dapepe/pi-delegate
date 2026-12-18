@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-/** Offline, no-overwrite installation for Codex and/or Claude Code. Never edits task-project instructions. */
+/** Offline, no-overwrite installation for Codex, Claude Code and Antigravity. Never edits task-project instructions. */
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { assert } from './lib.mjs';
+import { assert, HOSTS } from './lib.mjs';
 import { releaseFiles } from './release-files.mjs';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const exists = p => { try { fs.lstatSync(p); return true; } catch (e) { if (e.code === 'ENOENT') return false; throw e; } };
@@ -20,7 +20,7 @@ export function parseInstallArgs(args) {
     o[key] = args[++i];
   }
   if (o.host === 'claude') o.host = 'claude-code';
-  assert(['codex', 'claude-code', 'both'].includes(o.host), 'host must be codex, claude-code (or claude), or both');
+  assert([...Object.keys(HOSTS), 'both', 'all'].includes(o.host), 'host must be codex, claude-code (or claude), antigravity, both or all');
   return { host: o.host, ...(o.repo ? { repo: o.repo } : {}) };
 }
 export function destinations(options, home = os.homedir(), env = process.env) {
@@ -28,9 +28,10 @@ export function destinations(options, home = os.homedir(), env = process.env) {
   assert(fs.statSync(base).isDirectory(), 'Installation base must be a directory');
   // Explicit CLAUDE_CONFIG_DIR is honored only for a personal Claude installation.
   const claude = options.repo ? path.join(base, '.claude') : env.CLAUDE_CONFIG_DIR ? path.resolve(env.CLAUDE_CONFIG_DIR) : path.join(base, '.claude');
-  return (options.host === 'both' ? ['codex', 'claude-code'] : [options.host || 'codex']).map(host => {
-    assert(['codex', 'claude-code'].includes(host), 'Unknown host');
-    return { host, destination: path.join(host === 'codex' ? path.join(base, '.agents') : claude, 'skills', 'pi') };
+  // Codex and Antigravity discover the same .agents directory. Install it once.
+  return (['both', 'all'].includes(options.host) ? ['codex', 'claude-code'] : [options.host || 'codex']).map(host => {
+    assert(Object.hasOwn(HOSTS, host), 'Unknown host');
+    return { host, destination: path.join(host === 'claude-code' ? claude : path.join(base, '.agents'), 'skills', 'pi') };
   });
 }
 export function installMany(source, targets) {
@@ -65,12 +66,12 @@ export function installMany(source, targets) {
 export function install(source, destination) { return installMany(source, [{ destination }])[0]; }
 function main() {
   const options = parseInstallArgs(process.argv.slice(2));
-  if (options.help) { console.log('Usage: node scripts/install.mjs [--host codex|claude-code|both] [--repo /path/to/repository]\nDefault: personal Codex. Alias: --host claude. No npm, network, credentials, or project-instruction edits.'); return; }
+  if (options.help) { console.log('Usage: node scripts/install.mjs [--host codex|claude-code|antigravity|both|all] [--repo /path/to/repository]\nDefault: personal Codex. Alias: --host claude. No npm, network, credentials, or project-instruction edits.'); return; }
   console.log(JSON.stringify({ installations: installMany(ROOT, destinations(options)), next: [
     'In EACH destination: npm install --ignore-scripts (npm ci --ignore-scripts if a lockfile exists)',
     'In EACH destination: npm run check:sdk && npm test && npm run test:sdk',
     'Configure OPENROUTER_API_KEY or run node scripts/pi.mjs auth yourself; credentials are shared by these skill copies',
-    'Codex: select pi from Skills. Claude Code: /pi. Restart the host if the skill is not discovered.',
+    'Codex and Antigravity share .agents/skills/pi. Select pi. Claude Code: /pi. Restart the host if the skill is not discovered.',
     'Optional per-project learning: node /absolute/skill/path/scripts/pi.mjs learn init --repo /path/to/project --mode propose --claude-import'
   ] }, null, 2));
 }

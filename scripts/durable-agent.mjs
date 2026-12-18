@@ -6,7 +6,7 @@ import { assert, sha256 } from './lib.mjs';
 import { scrub } from './environment.mjs';
 
 const context = BACKGROUND_CONTEXT;
-const Capabilities = defineDoc({ kind: 'skill.capabilities', version: 1, scope: 'session', initial: () => ({ state: null, receipts: {} }) });
+const Capabilities = defineDoc({ kind: 'skill.capabilities', version: 1, scope: 'session', checkpointWhen: () => false, initial: () => ({ state: null, receipts: {} }) });
 const copy = value => JSON.parse(JSON.stringify(value));
 
 export function durableAgentClass(storageDirectory, hooks = {}) {
@@ -35,6 +35,9 @@ export function durableAgentClass(storageDirectory, hooks = {}) {
           let result;
           try { result = await tool.execute(api.callId, args, this.abortController.signal); }
           catch (error) { result = { content: [{ type: 'text', text: String(error.message).slice(0, 1000) }], isError: true }; }
+          // Durable 1.10 stores output, while Agent Core tools still return content.
+          const { content, details, isError } = result;
+          result = { output: content, ...(details !== undefined && { details }), ...(isError && { isError }) };
           // The host runner can terminate on a submission, policy violation, or hard
           // ceiling. An aborted/error generation is already a hard exit upstream.
           if (options.finishTurn()?.action === 'end') result = { ...result, control: { terminate: true } };
@@ -59,6 +62,7 @@ export function durableAgentClass(storageDirectory, hooks = {}) {
       // The harness receives one frozen model and only the existing admission path.
       // No Models catalog refresh, auth store, alternate provider or deferred poll.
       const models = {
+        getAuth: () => { throw new Error('Durable auth lookup is disabled; only the approved transport supplies credentials'); },
         getModel: (provider, id) => provider === model.provider && id === model.id ? model : undefined,
         streamSimple: (selected, transcript, streamOptions) => {
           assert(!this.aborted, 'Durable worker was aborted');
@@ -117,7 +121,15 @@ export function durableAgentClass(storageDirectory, hooks = {}) {
         : this.options.persistence.caps.state.submitted ? null
           : await this.root.submit({ type: 'input', content: prompt, requestId: `bounded:${this.options.persistence.result.limit_usage?.completion_repairs ?? 0}` }, context);
       if (!submission) return;
-      const outcome = await submission.wait(context);
+      let outcome = await submission.wait(context);
+      // Pi 1.10 settles a crashed generation as interrupted when retries are off.
+      // Only a host-approved recovery may continue that pending turn, once. The
+      // guarded stream still reserves and charges every newly dispatched request.
+      if (pending.length && this.options.persistence.resume && outcome.status === 'unanswered' &&
+          outcome.reason === 'interrupted' && !this.aborted && !this.options.finishTurn()) {
+        const next = await this.root.submit({ type: 'continue', requestId: `recovery:${outcome.id}` }, context);
+        outcome = await next.wait(context);
+      }
       if (outcome.status !== 'done' && !this.options.persistence.caps.state.submitted) throw new Error('Durable submission settled unanswered; inspect the local task receipt');
     }
     abort() {

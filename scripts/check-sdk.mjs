@@ -14,8 +14,9 @@ const [major, minor] = process.versions.node.split('.').map(Number);
 assert.ok(major > 22 || (major === 22 && minor >= 19), 'Node >=22.19.0 is required');
 for (const name of ['@earendil-works/pi-agent-core', '@earendil-works/pi-ai', '@earendil-works/pi-durable', '@earendil-works/chord']) {
   const installed = installedPackage(name).version;
-  assert.equal(installed, '1.0.0', `Unexpected ${name} version; review the SDK contract before upgrading`);
+  assert.equal(installed, '1.10.0', `Unexpected ${name} version; review the SDK contract before upgrading`);
 }
+assert.equal(installedPackage('diff').version, '9.0.0');
 assert.equal(typeof Harness.open, 'function');
 assert.equal(typeof createRegistry, 'function');
 assert.equal(typeof defineDoc, 'function');

@@ -1,6 +1,6 @@
 # Guided setup and reusable preferences
 
-Ask the current Codex or Claude Code host: **“Set up Pi with my preferred providers and models.”** The host should inspect existing preferences with `setup show`, ask a few focused questions, prepare a plain policy JSON file, and show the exact proposed settings before saving. A conversational setup is the default; the same steps below work from a terminal. There is no extra wizard dependency.
+Ask the current Codex, Claude Code or Antigravity host: **“Set up Pi with my preferred providers and models.”** The host should inspect existing preferences with `setup show`, ask a few focused questions, prepare a plain policy JSON file, and show the exact proposed settings before saving. A conversational setup is the default; the same steps below work from a terminal. There is no extra wizard dependency.
 
 Start with these choices:
 
@@ -10,7 +10,7 @@ Start with these choices:
 4. Data boundaries: which endpoints may receive task snapshots, any OpenRouter retention/routing restrictions, and whether private infrastructure permits explicit HTTP. Choosing a provider does not authorize arbitrary project files or disclosure of source.
 5. Preference location: the private user profile is convenient across projects; an explicitly named private project-local profile or multiple named profiles also work. Project/user instructions govern each task and must be reflected in the materialized plan overrides.
 
-Do not ask the user to paste keys into chat or policy JSON. Compatible authentication uses an exact environment-variable **name** or explicit unauthenticated mode. Setup does not read environment credentials, credential files, or endpoint status, and it does not install servers, dependencies, model weights, or change system settings.
+Do not ask the user to paste keys into chat or policy JSON. Compatible authentication uses an exact environment-variable **name**, an approved absolute token-file **path** on macOS/Linux, or explicit unauthenticated mode. Setup does not read environment credentials, credential files, or endpoint status, and it does not install servers, dependencies, model weights, or change system settings. Only the trusted runtime loads a configured token file; see the [file-auth requirements](openai-compatible.md#authentication-and-transport).
 
 ## Inspect and validate
 
@@ -76,3 +76,14 @@ Review the generated plan and the override summary before the normal plan check 
 Raw `run` continues to use the plan's explicit policy. It does not silently load a user profile. This makes each submitted plan reviewable and avoids an unnoticed profile edit changing an already prepared delegation.
 
 For automation or another host, `node scripts/setup.mjs` provides the same `show`, `check`, `save` and `plan` commands. Every save and compilation remains explicit.
+
+## Optional task profiles
+
+Add `--profile quick`, `--profile review` or `--profile deep` to `setup plan`.
+The compiler requests medium, high or xhigh effort respectively for workers
+without explicit effort, and caps each worker at 6, 12 or 24 requests.
+A smaller worker or plan ceiling always wins. Deep therefore remains at 12
+under bundled defaults. An explicit off-only worker stays off. An unsupported
+effort follows the existing mapping policy. Inspect effective effort and limits
+with `check` before dispatch. The profiles are heuristics and require no change
+to personal preferences or spending budgets.

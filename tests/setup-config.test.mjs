@@ -53,6 +53,18 @@ test('provider changes require explicit model choices and compatible model decla
   compatible.preferred_models = ['undeclared-model']; f.put(f.source, compatible); assert.throws(() => checkSetup(f.source), /exact approved declaration/);
 });
 
+test('file-auth setup saves only the reference and never opens the credential file', t => {
+  const f = fixture(t), compatible = JSON.parse(fs.readFileSync(new URL('../examples/openai-compatible.policy.json', import.meta.url)));
+  const route = compatible.openai_compatible_providers[compatible.preferred_provider];
+  route.auth = { type: 'file', path: path.join(f.root, 'credential-does-not-exist.key') };
+  f.put(f.source, compatible);
+  assert.equal(checkSetup(f.source).summary.credentials_status, 'not_checked');
+  const out = path.join(f.root, 'private-profile', 'policy.json');
+  assert.equal(saveSetup(f.source, out).saved, true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(out)).openai_compatible_providers[compatible.preferred_provider].auth, route.auth);
+  assert.equal(fs.existsSync(route.auth.path), false);
+});
+
 test('save creates a private profile and replacements require the current content hash', t => {
   const f = fixture(t), out = path.join(f.root, 'private-profile', 'policy.json');
   const first = saveSetup(f.source, out);
@@ -164,4 +176,25 @@ test('standalone and pi setup CLI paths support explicit local check and reject 
   }
   for (const args of [['check'], ['show', '--out', 'x'], ['save', '--config', f.source, '--config', f.source], ['plan', '--config', f.source], ['unknown'], ['help', '--config', f.source]]) assert.throws(() => setupMain(args));
   const invalid = spawnSync(process.execPath, [cli, 'save', '--config'], { encoding: 'utf8' }); assert.equal(invalid.status, 1);
+});
+
+test('explicit task profiles narrow ceilings, preserve explicit effort and never rewrite personal defaults', t => {
+  const f = fixture(t);
+  for (const [profile, expected, requests] of [['quick', 'medium', 6], ['review', 'high', 12], ['deep', 'xhigh', 20]]) {
+    const out = path.join(f.root, profile + '.json');
+    setupMain(['plan', '--config', f.source, '--plan', f.plan, '--profile', profile, '--out', out]);
+    const plan = JSON.parse(fs.readFileSync(out));
+    assert.equal(plan.agents[0].effort, expected);
+    assert.equal(plan.agents[0].limits.max_turns, requests);
+    assert.equal(plan.policy.session_budget_usd, 4);
+  }
+  const out = path.join(f.root, 'explicit.json');
+  f.input.agents[0].effort = 'max';
+  f.input.agents[0].limits = { max_turns: 3 };
+  f.put(f.plan, f.input);
+  assert.throws(() => compileSetupPlan(f.source, f.plan, out, 'other'), /Unknown profile/);
+  compileSetupPlan(f.source, f.plan, out, 'quick');
+  const worker = JSON.parse(fs.readFileSync(out)).agents[0];
+  assert.equal(worker.effort, 'max'); assert.equal(worker.limits.max_turns, 3);
+  assert.deepEqual(JSON.parse(fs.readFileSync(f.source)), f.policy);
 });

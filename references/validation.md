@@ -1,3 +1,22 @@
+# Validation record — pi 2.0.0
+
+Local release checks ran on macOS with Node 24.19.0 and Pi CLI 1.10.0 on
+December 18, 2026.
+
+- `npm test` passed all 293 tests. `npm run test:sdk` passed all 34 tests
+  using synthetic transport, including Durable crash recovery and legacy
+  inspection. The patch tests cover additions, deletions and non-ASCII names.
+- `npm run check:sdk` verified Pi Agent Core, Pi AI, Pi Durable and Chord
+  1.10.0 and the direct diff 9.0.0 dependency. Durable retains diff 8.0.4.
+- `npm run check:native` used an isolated temporary home and a synthetic
+  message to verify native session opening, resumption and forking with
+  reviewed handoffs across all three host labels.
+
+These checks do not verify host UI discovery, live supervision, provider
+access or billing. No paid inference or external dependency audit ran.
+
+---
+
 # Validation record — pi 1.9.0
 
 Executed locally on October 8, 2026, on macOS with Node 22.23.1:

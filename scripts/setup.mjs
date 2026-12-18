@@ -22,7 +22,7 @@ function allowedFile(filename, { output = false, plan = false } = {}) {
   assert(name.endsWith('.json'), 'Setup policy and plan files must use the .json extension');
   assert(!(output ? RESERVED_FILES.has(name) : ['credentials.json', 'auth.json'].includes(name)), 'Setup cannot read credential files or replace package, instruction or runtime-state files');
   const parts = absolute.split(path.sep).map(part => part.toLowerCase());
-  assert(!parts.some(part => ['.git', '.ssh', '.aws', '.azure', '.gnupg', '.agents', '.codex', '.claude', 'node_modules', 'secrets'].includes(part)) && !parts.some((part, index) => part === '.pi' && ['learning', 'insights'].includes(parts[index + 1])), 'Setup paths must not target agent instructions, credentials or runtime state');
+  assert(!parts.some(part => ['.git', '.ssh', '.aws', '.azure', '.gnupg', '.agents', '.codex', '.claude', '.gemini', '.antigravity', '.agent', '.pi-delegate', 'node_modules', 'secrets'].includes(part)) && !parts.some((part, index) => part === '.pi' && ['learning', 'insights'].includes(parts[index + 1])), 'Setup paths must not target agent instructions, credentials or runtime state');
   if (output && !plan) assert(!['plan.json', 'job.json'].includes(name), 'Save a reusable policy to a policy filename, not a task-plan filename');
   return absolute;
 }
@@ -169,7 +169,12 @@ export function saveSetup(config, out = DEFAULT_POLICY_FILE, replaceSha = null) 
   return { saved: true, ...saved, source_file: checked.file, explicit_keys: checked.explicit_keys, summary: checked.summary, note: READINESS_NOTE };
 }
 
-export function compileSetupPlan(config, input, out) {
+const PROFILES = {
+  quick: { effort: 'medium', requests: 6 },
+  review: { effort: 'high', requests: 12 },
+  deep: { effort: 'xhigh', requests: 24 }
+};
+export function compileSetupPlan(config, input, out, profile = null) {
   const checked = checkSetup(config), source = readFile(input);
   let plan;
   try { plan = JSON.parse(source.raw); } catch { throw new Error('Task plan must be valid JSON; input contents were not printed'); }
@@ -181,18 +186,28 @@ export function compileSetupPlan(config, input, out) {
   parsePolicy(json(merged));
   assert(plan.policy_sources === undefined || Array.isArray(plan.policy_sources), 'policy_sources must be an array');
   const compiled = validatePlan({ ...plan, policy: merged, policy_sources: [...new Set([...(plan.policy_sources || []), checked.file])] }, DEFAULTS);
+  if (profile !== null) {
+    assert(Object.hasOwn(PROFILES, profile), 'Unknown profile; choose quick, review or deep');
+    const { effort, requests } = PROFILES[profile];
+    for (const [i, worker] of compiled.agents.entries()) {
+      // Validate the unmodified plan first. Never hide an invalid allocation.
+      if (plan.agents[i].effort === undefined) worker.effort = effort;
+      worker.limits = { ...worker.limits, max_turns: Math.min(requests, worker.limits?.max_turns ?? merged.max_turns) };
+    }
+    validatePlan(compiled, DEFAULTS);
+  }
   const written = writePrivate(out, json(compiled), null, { plan: true, outsideRepo: compiled.repo_root });
-  return { compiled: true, ...written, input_plan: source.file, config_file: checked.file, config_sha256: checked.sha256,
+  return { compiled: true, profile, ...written, input_plan: source.file, config_file: checked.file, config_sha256: checked.sha256,
     override_keys: Object.keys(overrides).sort(), overrides, policy_sources: compiled.policy_sources, summary: summary(compiled.policy),
     note: 'The new plan contains the effective policy explicitly. Review file grants, endpoints, worker models, effort and limits under current user/project instructions before the usual check and host-native supervised run. No snapshot or inference was performed.' };
 }
 
 export function setupMain(argv = []) {
   const command = argv[0] || 'show', options = {};
-  const allowed = { show: ['config'], check: ['config'], save: ['config', 'out', 'replace-sha'], plan: ['config', 'plan', 'out'] };
+  const allowed = { show: ['config'], check: ['config'], save: ['config', 'out', 'replace-sha'], plan: ['config', 'plan', 'out', 'profile'] };
   if (command === 'help') {
     assert(argv.length === 1, 'setup help takes no options');
-    return { usage: ['setup show [--config FILE]', 'setup check --config FILE', 'setup save --config FILE [--out FILE] [--replace-sha HASH]', 'setup plan --config FILE --plan INPUT --out NEW_PLAN'], default_policy_file: DEFAULT_POLICY_FILE, note: READINESS_NOTE };
+    return { usage: ['setup show [--config FILE]', 'setup check --config FILE', 'setup save --config FILE [--out FILE] [--replace-sha HASH]', 'setup plan --config FILE --plan INPUT --out NEW_PLAN [--profile quick|review|deep]'], default_policy_file: DEFAULT_POLICY_FILE, note: READINESS_NOTE };
   }
   assert(Object.hasOwn(allowed, command), 'Unknown setup command; use setup help');
   for (let index = 1; index < argv.length; index += 2) {
@@ -207,7 +222,7 @@ export function setupMain(argv = []) {
   if (command === 'check') return checkSetup(options.config);
   if (command === 'save') return saveSetup(options.config, options.out, options['replace-sha']);
   assert(options.plan && options.out, 'setup plan requires --plan and --out');
-  return compileSetupPlan(options.config, options.plan, options.out);
+  return compileSetupPlan(options.config, options.plan, options.out, options.profile);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

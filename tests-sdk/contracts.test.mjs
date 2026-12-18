@@ -25,7 +25,7 @@ function sse(id,delta,finish='stop') {
 function toolDelta(name,args,id='call-1'){return {tool_calls:[{index:0,id,type:'function',function:{name,arguments:JSON.stringify(args)}}]};}
 test('installed SDK version and exact reasoning-map contract',()=>{
   assert.ok(nodeSupported(),'Node >=22.19.0 required');
-  for(const name of ['@earendil-works/pi-agent-core','@earendil-works/pi-ai'])assert.equal(installedPackage(name).version,'1.0.0');
+  for(const name of ['@earendil-works/pi-agent-core','@earendil-works/pi-ai'])assert.equal(installedPackage(name).version,'1.10.0');
   assert.ok(getSupportedThinkingLevels(model).includes('max'));assert.ok(!getSupportedThinkingLevels(model).includes('xhigh'));
 });
 test('real OpenRouter adapter serializes max effort and maps reasoning usage once', {timeout:10000}, async()=>{
@@ -89,4 +89,19 @@ test('real SDK honours a reduced per-worker allocation without changing reasonin
   assert.equal(r.report.agents[0].limits.max_turns,1);assert.equal(r.report.agents[0].recovery_events.length,0);
   assert.equal(r.payloads[0].reasoning.effort,'max');
   assert.match(r.report.agents[0].partial_output.text,/Still thinking/);
+});
+
+test('diff 9 round trips synthetic add, delete, space and non-ASCII paths', async () => {
+  const { parsePatch, applyPatch } = await import('diff');
+  for (const [from, to, before, after] of [
+    ['/dev/null', 'b/new file.js', '', 'new\n'],
+    ['a/étude.js', 'b/étude.js', 'original', 'changed'],
+    ['a/gone.js', '/dev/null', 'gone\n', '']
+  ]) {
+    const patch = createTwoFilesPatch(from, to, before, after, '', '', { context: 3 });
+    const [parsed] = parsePatch(patch);
+    assert.equal(parsed.oldFileName, from);
+    assert.equal(parsed.newFileName, to);
+    assert.equal(applyPatch(before, patch), after);
+  }
 });

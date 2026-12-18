@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.0.0 — 2026-12-18
+
+- Add private native Pi session reservations, interactive launch, exact resume,
+  forks and reviewed local handoffs. Native conversations have separate costs
+  and storage from bounded workers. See [sessions](docs/sessions.md).
+- Add Antigravity host identity, assessment, learning and shared skill discovery.
+- Upgrade Pi SDK and Chord to 1.10.0 and direct diff to 9.0.0. Legacy Durable
+  sessions support inspection only. See [migration notes](docs/long-running.md).
+- Add optional task profiles, after-read reservation advice, a closed-workflow
+  reassessment flag and opt-in cross-project insights with host/provider filters.
+- Add explicit macOS/Linux token-file authentication for compatible routes. Runtime-only
+  loading rejects linked, public, ACL-granted, oversized or malformed files without fallback;
+  setup stores only the approved path. Existing route fingerprints are preserved.
+- Add synthetic file-auth, setup and SDK reasoning/tool-turn regressions. No new
+  dependencies, host settings or credential copies are required.
+
 ## 1.9.0 — 2026-10-08
 
 - Revalidate exact workers, report/result status and completed submissions in all

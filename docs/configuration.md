@@ -127,13 +127,15 @@ See [troubleshooting](troubleshooting.md) for finalization, bounded repair, host
 
 The OpenRouter resolver queries `/api/v1/models` before inference and requires exact or explicitly aliased IDs, text I/O, tools, usable reasoning metadata, and context/output/pricing metadata. Missing capabilities cause rejection. Availability in a catalog does not establish your account's access, a compatible live route, or successful tool use.
 
+Per-worker reasoning effort can be `medium`, `high`, `xhigh` or `max`. See [task profiles](setup.md#optional-task-profiles).
+
 `best_supported` resolves the requested level in this order: exact → next higher advertised level → highest advertised level. At least a verified high-level reasoning setting is required. `strict` permits exact only. The report preserves requested Pi effort, effective Pi effort, outgoing provider effort, and any provider-returned effort metadata. It cannot audit a provider's internal computation.
 
 Moving aliases can change their target; prefer versioned identities for repeatable evaluations. The runner records catalog canonical identities and rejects unrelated returned/billed model identities. Late billing reconciliation can surface a mismatch after the run; the host must revisit any affected decision.
 
 An alias is billed under the dated build of its target: `~x-ai/grok-latest` resolves to the catalog target `x-ai/grok-4.6`, and the generation is billed as that target's canonical slug, for example `x-ai/grok-4.6-20260810`. The resolver looks the target up in the same live catalog and records its canonical slug in `catalog_alias_target.canonical_slug`; the authorized identity set is exactly the resolved id, its canonical slug, the alias target and the target's canonical slug. Nothing is matched by prefix.
 
-Sources: [OpenRouter catalog](https://openrouter.ai/api/v1/models), [Pi OpenRouter serialization](https://raw.githubusercontent.com/earendil-works/pi/v1.0.0/packages/ai/src/api/openai-completions.ts).
+Sources: [OpenRouter catalog](https://openrouter.ai/api/v1/models), [Pi OpenRouter serialization](https://raw.githubusercontent.com/earendil-works/pi/v1.10.0/packages/ai/src/api/openai-completions.ts).
 
 ## Gateway versus upstream provider
 
@@ -145,7 +147,7 @@ A provider fallback within OpenRouter is distinct from switching models. The def
 
 ## Host assessment
 
-`assessment.json` has `run_id`, `assessed_by: "Codex"` or `assessed_by: "Claude Code"` matching the actual host, `overall_value`, `workers`, and `decisions`. Every worker, including failed and skipped workers, needs a usefulness score from 0–3 plus a concrete reason. In schema 2, each worker also supplies `quality_0_to_3` or `null`, a `quality_reason`, bounded `criterion_results`, an `artifact_sha256` or `null`, and an `integration_status`. Quality answers whether the original assignment met its criteria; usefulness answers the incremental value to the host. A clean, independently verified review can have high quality and usefulness 1. Host repair, later rewriting or final integration does not raise the original worker's quality grade.
+`assessment.json` has `run_id`, `assessed_by: "Codex"`, `assessed_by: "Claude Code"` or `assessed_by: "Antigravity"` matching the actual host, `overall_value`, `workers`, and `decisions`. Every worker, including failed and skipped workers, needs a usefulness score from 0–3 plus a concrete reason. In schema 2, each worker also supplies `quality_0_to_3` or `null`, a `quality_reason`, bounded `criterion_results`, an `artifact_sha256` or `null`, and an `integration_status`. Quality answers whether the original assignment met its criteria; usefulness answers the incremental value to the host. A clean, independently verified review can have high quality and usefulness 1. Host repair, later rewriting or final integration does not raise the original worker's quality grade.
 
 The allowed criterion results are `passed`, `failed`, `inconclusive`, and `not_run`; passed or failed results need evidence references. A numeric quality grade requires complete preregistered criterion coverage, evidence for passed/failed criteria, an actual saved submission/candidate artifact identity, and a matching original artifact hash. Integration is a fact about the disposition of the original artifact (`not_assessed`, `not_applicable`, `candidate_only`, `accepted_unmodified`, `accepted_modified`, `rejected`, `deferred`, or `unknown`), not a substitute for quality. Optional counts distinguish unique validated, duplicate, and unverified findings. Every submitted finding needs one accept/reject/defer record with reason, independent validation, and integration status. Schema-1 assessments remain readable and continue to use usefulness only; use [the legacy template](../templates/assessment.legacy.example.json) when documenting that compatibility.
 
@@ -182,7 +184,7 @@ Each run keeps its own `usage.json`. `ledger --out DIRECTORY` accepts one run di
 
 ## Host metadata and learning are separate from model policy
 
-Plan `orchestrator` is `codex` or `claude-code` (legacy plans default to Codex). Optional `orchestrator_model` and `orchestrator_version` must be actual known values, or null/omitted; never guess them. They describe the primary host, not a worker model. Costs and assessment-author checks use this host.
+Plan `orchestrator` is `codex`, `claude-code` or `antigravity` (legacy plans default to Codex). Optional `orchestrator_model` and `orchestrator_version` must be actual known values, or null/omitted; never guess them. They describe the primary host, not a worker model. Costs and assessment-author checks use this host.
 
 Claude uses applicable `CLAUDE.md` and imports; the shared-project bridge is `@AGENTS.md`. Read [installation](install.md) before altering instructions. The helper never interprets Markdown as executable configuration.
 

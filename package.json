@@ -1,15 +1,16 @@
 {
   "name": "pi",
-  "version": "1.9.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Codex and Claude Code skill: controlled multi-model Pi delegation and evidence-backed project learning",
+  "description": "Codex, Claude Code and Antigravity skill for supervised Pi delegation and native session handoffs",
   "engines": {
     "node": ">=22.19.0"
   },
   "scripts": {
     "test": "node scripts/test.mjs",
     "test:sdk": "node scripts/test.mjs tests-sdk",
+    "check:native": "node tests-sdk/native-cli.mjs",
     "check:sdk": "node scripts/check-sdk.mjs",
     "doctor": "node scripts/pi.mjs doctor",
     "models": "node scripts/pi.mjs models",
@@ -18,14 +19,14 @@
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
-    "@earendil-works/pi-agent-core": "1.0.0",
-    "@earendil-works/pi-ai": "1.0.0",
-    "@earendil-works/pi-durable": "1.0.0",
-    "diff": "8.0.4"
+    "@earendil-works/pi-agent-core": "1.10.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-durable": "1.10.0",
+    "diff": "9.0.0"
   },
   "license": "MIT",
   "overrides": {
     "@earendil-works/pi-ai": "$@earendil-works/pi-ai",
-    "@earendil-works/chord": "1.0.0"
+    "@earendil-works/chord": "1.10.0"
   }
 }

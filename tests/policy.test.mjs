@@ -258,3 +258,9 @@ test('the documented model pool in README matches the bundled defaults',()=>{
   assert.ok(block,'README no longer documents the preferred pool in a text block after "preferred pool:"');
   assert.deepEqual(block[1].trim().split('\n').map(s=>s.trim()),defaults.preferred_models);
 });
+
+test('Antigravity instructions and session data are outside worker scope', () => {
+  for (const file of ['GEMINI.md', 'x/.agent/rules/a.md', '.gemini/config.json', '.antigravity/example', '.pi-delegate/id.json', 'nested/SKILL.md']) assert.equal(deniedPath(file), true);
+  assert.equal(chooseEffort('medium', ['medium', 'high']).effective, 'medium');
+  assert.equal(chooseEffort('high', ['medium', 'high']).effective, 'high');
+});

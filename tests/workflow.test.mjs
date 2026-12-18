@@ -353,3 +353,16 @@ test('the shipped synthetic template validates after replacing repository and ho
   for (const s of template.steps) { s.plan.repo_root = f.repo; s.plan.orchestrator = 'claude-code'; }
   assert.equal(validateWorkflow(template).orchestrator, 'claude-code'); assert.match(workflowBrief(validateWorkflow(template)), /Host: Claude Code/);
 });
+
+test('late mismatch after closure flags a host reassessment without rewriting the decision', async t => {
+  const f = fixture(t); f.init();
+  const first = await f.run(); await f.decide('advance'); await f.run();
+  const closed = await f.decide('complete', { checks: f.checks('passed') });
+  assert.equal(closed.reassessment_required, false);
+  await mismatch(first.out);
+  const current = workflowStatus(f.out);
+  assert.equal(current.status, 'goal_achieved');
+  assert.equal(current.reassessment_required, true);
+  assert.equal(current.reassessment_runs[0].run_id, current.runs[0].id);
+  assert.deepEqual(current.decisions, closed.decisions);
+});

@@ -35,14 +35,15 @@ function privateTree(root) {
   }
   visit(root); return files;
 }
-function open(directory) {
+const BACKEND = 'pi-durable-jsonl-1.10.0';
+function open(directory, inspectOnly = false) {
   const target = path.resolve(directory);
   assert(fs.existsSync(target) && !fs.lstatSync(target).isSymbolicLink(), 'Durable session directory is missing or linked');
   const root = fs.realpathSync(target), files = privateTree(root);
   const contract = read(root, 'durable.json'), stateRaw = readLocal(root, 'durable-state.json');
   assert(stateRaw !== null, 'Missing Durable state');
   const state = JSON.parse(stateRaw), supervision = read(root, 'supervision.json');
-  assert(contract.schema_version === 1 && state.schema_version === 1 && contract.backend === 'pi-durable-jsonl-1.0.0', 'Unsupported Durable contract; no implicit migration');
+  assert(contract.schema_version === 1 && state.schema_version === 1 && (contract.backend === BACKEND || (inspectOnly && contract.backend === 'pi-durable-jsonl-1.0.0')), 'Unsupported Durable contract; no implicit migration');
   assert(state.contract_sha256 === hash(contract) && contract.supervision_sha256 === hash(supervision), 'Durable contract changed');
   const rawPlan = readLocal(root, 'approved-plan.json');
   assert(sha256(rawPlan) === supervision.plan_sha256, 'Approved Durable plan changed');
@@ -73,7 +74,7 @@ export function initDurable(input, directory, nativeAgentId, retainTranscript) {
   const plan = validatePlan(input, defaults);
   assert(plan.agents.length === 1 && plan.agents[0].mode === 'read', 'Durable supports one standalone read-only worker; use ordinary supervision for candidates/workflows');
   const registered = initSupervision(plan, directory, nativeAgentId), root = registered.out;
-  const contract = { schema_version: 1, backend: 'pi-durable-jsonl-1.0.0', supervision_sha256: hash(read(root, 'supervision.json')),
+  const contract = { schema_version: 1, backend: BACKEND, supervision_sha256: hash(read(root, 'supervision.json')),
     retain_private_transcript: true, fsync: true, automatic_compaction: false, automatic_retries: false,
     authority: 'Primary host approves each recovery. Transcript may contain source, provider reasoning/signatures; never copy to incidents, learning or releases.' };
   writeLocal(root, 'durable.json', jsonText(contract), null);
@@ -81,12 +82,12 @@ export function initDurable(input, directory, nativeAgentId, retainTranscript) {
   return inspectDurable(root);
 }
 export function inspectDurable(directory) {
-  const ctx = open(directory), recoveryFile = readLocal(ctx.root, 'run/recovery.json');
+  const ctx = open(directory, true), recoveryFile = readLocal(ctx.root, 'run/recovery.json');
   const recovery = recoveryFile === null ? null : JSON.parse(recoveryFile);
   const usageFile = readLocal(ctx.root, 'run/usage.json');
   const requests = recovery ? mergeDurableLedger(recovery.requests, usageFile === null ? [] : JSON.parse(usageFile).requests) : null;
   const deadline = ctx.state.started_at ? Date.parse(ctx.state.started_at) + workerPolicy(ctx.plan.policy, ctx.plan.agents[0].limits).timeout_seconds * 1000 : null;
-  return { out: ctx.root, status: ctx.state.status, artifact_fingerprint: fingerprint(ctx),
+  return { out: ctx.root, backend: ctx.contract.backend, backend_compatible: ctx.contract.backend === BACKEND, status: ctx.state.status, artifact_fingerprint: fingerprint(ctx),
     native_agent_id: ctx.state.owners.at(-1)?.native_agent_id ?? ctx.supervision.native_agent_id,
     owner: ctx.owner, owner_process_alive: alive(ctx.owner), original_deadline_at: deadline === null ? null : new Date(deadline).toISOString(),
     remaining_seconds: deadline === null ? null : Math.max(0, (deadline - Date.now()) / 1000),
@@ -150,7 +151,7 @@ export async function runDurable(directory, approval = null, dependencies = {}) 
         if (frozen) assert(durableModelIdentity(resolved) === durableModelIdentity(frozen), 'Resolved model, effort or catalog capabilities changed; no implicit resume migration');
         else writeJson(path.join(ctx.root, 'durable-model.json'), resolved, true);
       },
-      agentOptions: ({ caps, result: worker, checkpoint }) => ({ persistence: { caps, result: worker, checkpoint } })
+      agentOptions: ({ caps, result: worker, checkpoint }) => ({ persistence: { caps, result: worker, checkpoint, resume } })
     });
     ctx.state.status = 'awaiting_review'; ctx.state.finished_at = new Date().toISOString(); save(ctx);
     return { out: ctx.root, run: result.out, native_agent_id: owner.native_agent_id, status: ctx.state.status, costs: result.report.costs, agents: result.report.agents.map(worker => ({ id: worker.id, status: worker.status })) };

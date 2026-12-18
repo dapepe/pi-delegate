@@ -113,3 +113,19 @@ Spending includes every attempt in the selected period: retries, failures, rejec
 Pi 1.5.0 is additive. Plans without `evaluation`, schema-1 assessments, pre-1.5.0 `history.json`, and legacy role IDs remain readable. A schema-2 assessment creates new versioned evaluation metadata and a `profile_schema_version: 2` profile; its dated catalog-alias identity is kept separate from older alias-era profile records. Existing schema-1 history is not rewritten or silently pooled with those new v2 profiles. There is no silent migration, history rewrite or threshold change. New durable inventory is created only by the explicit project learning setup and normal run recording path; a malformed or foreign file fails closed.
 
 The inventory and learning history are project-local and ignored by Git. No global telemetry, background collector or automatic cross-project learning exists. Project names, paths, task IDs and model metadata can still identify sensitive work; choose bounded non-sensitive IDs and do not publish `.pi/learning` or raw run directories.
+
+## Cross-project insights
+
+`insights` is an alias for the local stats view. Supply repeated `--repo`
+arguments or explicitly list up to 100 absolute project paths in the local
+JSON array `~/.config/pi/projects.json` and use `--all-projects`. The command
+does not scan your home directory or opt projects into learning.
+
+```sh
+node scripts/pi.mjs insights --all-projects --host antigravity --period all
+node scripts/pi.mjs insights --repo /project/one --repo /project/two --provider openrouter --format markdown
+```
+
+Filters apply to both counts and spend. Costs include all matching attempts.
+Scores summarize the latest matching assignments. Personal terminal sessions
+are separate from supervised delegation and excluded from these statistics.

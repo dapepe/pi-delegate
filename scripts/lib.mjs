@@ -6,8 +6,8 @@ import { TextDecoder } from 'node:util';
 import { ROLE_DEFAULT, validateEvaluation } from './evaluation.mjs';
 import { validateCompatibleProviders, isCompatibleProvider, resolveCompatibleModel } from './compatible.mjs';
 
-export const HOSTS = Object.freeze({ codex: 'Codex', 'claude-code': 'Claude Code' });
-export function hostLabel(host = 'codex') { assert(Object.hasOwn(HOSTS, host), 'Orchestrator must be codex or claude-code'); return HOSTS[host]; }
+export const HOSTS = Object.freeze({ codex: 'Codex', 'claude-code': 'Claude Code', antigravity: 'Antigravity' });
+export function hostLabel(host = 'codex') { assert(Object.hasOwn(HOSTS, host), 'Orchestrator must be codex, claude-code or antigravity'); return HOSTS[host]; }
 
 export const LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 export const PROVIDERS = new Set(['openrouter', 'openai', 'anthropic', 'google']);
@@ -34,9 +34,9 @@ export function cleanRel(value) {
 }
 export function deniedPath(value) {
   const parts = cleanRel(value).toLowerCase().split('/');
-  return parts.some(p => ['.git', '.ssh', '.aws', '.azure', '.gnupg', '.pi', '.agents', '.codex', '.claude', 'node_modules', 'secrets', '.venv'].includes(p)) ||
+  return parts.some(p => ['.git', '.ssh', '.aws', '.azure', '.gnupg', '.pi', '.agents', '.codex', '.claude', '.gemini', '.antigravity', '.agent', '.pi-delegate', 'node_modules', 'secrets', '.venv'].includes(p)) ||
     parts.some(p => p === '.env' || p.startsWith('.env.') || /\.(pem|key|p12|pfx|keystore)$/.test(p) ||
-      ['auth.json', 'credentials.json', 'credentials', '.npmrc', '.netrc', 'id_rsa', 'id_ed25519', 'agents.md', 'agents.override.md', 'claude.md', 'claude.local.md'].includes(p));
+      ['auth.json', 'credentials.json', 'credentials', '.npmrc', '.netrc', 'id_rsa', 'id_ed25519', 'agents.md', 'agents.override.md', 'claude.md', 'claude.local.md', 'gemini.md', 'skill.md'].includes(p));
 }
 export function checkRel(value) {
   cleanRel(value);
@@ -132,7 +132,7 @@ export function workerPolicy(policy, limits = {}) {
   return { ...policy, ...limits };
 }
 export function chooseEffort(requested, supported, policy = 'best_supported') {
-  assert(['xhigh', 'max'].includes(requested), 'Requested effort must be xhigh or max');
+  assert(['medium', 'high', 'xhigh', 'max'].includes(requested), 'Requested effort must be medium, high, xhigh or max');
   assert(Array.isArray(supported) && supported.length, 'No verified reasoning effort metadata; choose another model or refresh its catalog');
   const known = LEVELS.filter(x => supported.includes(x));
   assert(known.some(x => ['high', 'xhigh', 'max'].includes(x)), 'Model does not expose a verified high-reasoning setting');
@@ -222,7 +222,7 @@ export function validatePlan(input, defaults) {
     assert(a.mode !== 'write' || writable.length > 0, 'Write agent requires explicit write_files');
     const effort = a.effort || policy.default_effort;
     if (isCompatibleProvider(policy, provider)) resolveCompatibleModel(policy, { provider, model: a.model, effort });
-    else assert(['xhigh', 'max'].includes(effort), 'Each requested effort must be xhigh or max');
+    else assert(['medium', 'high', 'xhigh', 'max'].includes(effort), 'Each requested effort must be medium, high, xhigh or max');
     workerPolicy(policy, a.limits); // A per-worker allocation may narrow the plan ceiling, never raise it.
     return { ...a, role, provider, effort, read_files: accessible, write_files: writable };
   });
@@ -501,7 +501,7 @@ export function costSummary(requests) {
     all_requests_reconciled: unresolved === 0,
     provisional_budget_basis_usd: budgetBasis(requests),
     reported_byok_upstream_usd: byok,
-    excludes: ['Host orchestration cost (Codex or Claude Code)', 'taxes and payment fees', 'unreported upstream/BYOK charges'],
+    excludes: ['Host orchestration cost (Codex, Claude Code or Antigravity)', 'taxes and payment fees', 'unreported upstream/BYOK charges'],
     note: 'Do not add all Pi estimates to provider-reported charges. Reasoning is already included in output tokens. USD guards are soft between requests; in-flight calls can overshoot.'
   };
 }

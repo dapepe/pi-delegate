@@ -47,4 +47,4 @@ Contributions are distributed under the [MIT license](LICENSE).
 
 ## Multi-host and learning changes
 
-Test both `codex` and `claude-code` metadata and install targets. Preserve the primary host as decision maker; do not add recursive delegation, broad skill tool grants, hooks or auto commits. Learning changes require tests for opt-in, host attestations, distinct-task counting, changed models/teams, late costs/regressions, deterministic bounded text, stale proposals and human instruction preservation. Use synthetic evidence only and keep private history out of fixtures.
+Test `codex`, `claude-code` and `antigravity` metadata and install targets. Preserve the primary host as decision maker; do not add recursive delegation, broad skill tool grants, hooks or auto commits. Learning changes require tests for opt-in, host attestations, distinct-task counting, changed models/teams, late costs/regressions, deterministic bounded text, stale proposals and human instruction preservation. Use synthetic evidence only and keep private history out of fixtures.

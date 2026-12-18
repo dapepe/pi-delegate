@@ -400,7 +400,7 @@ export function proposeLearning(repo, { profiles = null, now = Date.now() } = {}
   });
 }
 export function applyLearning(repo, { reviewedBy, approve = false, now = Date.now() } = {}) {
-  hostLabel(reviewedBy); assert(reviewedBy, '--reviewed-by codex|claude-code is required');
+  hostLabel(reviewedBy); assert(reviewedBy, '--reviewed-by codex|claude-code|antigravity is required');
   const root = projectRoot(repo);
   return withLock(root, () => {
     const config = configOf(root); assert(config.mode !== 'off', 'Project learning is off');
@@ -429,7 +429,7 @@ function parseArgs(args) {
 }
 export function learningMain(args) {
   const { command, o } = parseArgs(args);
-  if (command === 'help') { console.log('pi learn (local, no inference)\n  init --repo ROOT [--mode propose|auto|off] [--claude-import]\n  mode --repo ROOT --mode propose|auto|off\n  status --repo ROOT [--out RUN]\n  record --repo ROOT --out RUN [--assessment FILE] [--revise]\n  summary --repo ROOT\n  propose --repo ROOT [--profiles ID,ID | --profiles none]\n  apply --repo ROOT --reviewed-by codex|claude-code [--approve]\n\nNo AGENTS.md edits during record/propose. apply needs a fresh, host-reviewed proposal. Propose mode also needs --approve. Auto is local opt-in, not unattended execution.'); return; }
+  if (command === 'help') { console.log('pi learn (local, no inference)\n  init --repo ROOT [--mode propose|auto|off] [--claude-import]\n  mode --repo ROOT --mode propose|auto|off\n  status --repo ROOT [--out RUN]\n  record --repo ROOT --out RUN [--assessment FILE] [--revise]\n  summary --repo ROOT\n  propose --repo ROOT [--profiles ID,ID | --profiles none]\n  apply --repo ROOT --reviewed-by codex|claude-code|antigravity [--approve]\n\nNo AGENTS.md edits during record/propose. apply needs a fresh, host-reviewed proposal. Propose mode also needs --approve. Auto is local opt-in, not unattended execution.'); return; }
   assert(o.repo, '--repo is required'); let result;
   if (command === 'init') result = initLearning(o.repo, { mode: o.mode || 'propose', claudeImport: Boolean(o['claude-import']) });
   if (command === 'mode') result = setLearningMode(o.repo, o.mode);

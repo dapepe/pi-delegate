@@ -1,6 +1,6 @@
 # Early stops, partial results, and safe continuation
 
-This guide applies to the current skill runner, pinned to Pi SDK 1.0.0. The diagnosis command also reads earlier 1.2.0–1.4.0 artifacts. Do not delete a failed run or launch the same plan again merely because the host stopped displaying output. For larger assignments and optional Durable recovery, see [long-running work](long-running.md).
+This guide applies to the current skill runner, pinned to Pi SDK 1.10.0. The diagnosis command also reads earlier 1.2.0–1.4.0 artifacts. Do not delete a failed run or launch the same plan again merely because the host stopped displaying output. For larger assignments and optional Durable recovery, see [long-running work](long-running.md).
 
 ## Identify the layer before changing limits
 
@@ -123,8 +123,8 @@ Schema-2 assessments separate `quality_0_to_3` (the original assignment against 
 
 ## Sources checked 2026-09-15
 
-- [Pi 1.0.0 Agent loop](https://raw.githubusercontent.com/earendil-works/pi/v1.0.0/packages/agent/src/agent-loop.ts): natural stopping, tool termination, and rejected truncated tool calls.
-- [Pi 1.0.0 Agent lifecycle](https://raw.githubusercontent.com/earendil-works/pi/v1.0.0/packages/agent/src/agent.ts): prompt versus continuation and cooperative abort.
+- [Pi 1.10.0 Agent loop](https://raw.githubusercontent.com/earendil-works/pi/v1.10.0/packages/agent/src/agent-loop.ts): natural stopping, tool termination, and rejected truncated tool calls.
+- [Pi 1.10.0 Agent lifecycle](https://raw.githubusercontent.com/earendil-works/pi/v1.10.0/packages/agent/src/agent.ts): prompt versus continuation and cooperative abort.
 - [nicobailon tool reference](https://raw.githubusercontent.com/nicobailon/pi-subagents/main/docs/tool-reference.md): pre-deadline checkpoint requests, soft/hard budgets, separate tool/run limits and retained resume.
 - [nicobailon observability](https://raw.githubusercontent.com/nicobailon/pi-subagents/main/docs/observability.md): lifecycle artifacts and bounded inspection.
 - [tintinweb README](https://raw.githubusercontent.com/tintinweb/pi-subagents/master/README.md): graceful turn-limit handling with five grace turns, and batch-notification windows distinct from killing workers.

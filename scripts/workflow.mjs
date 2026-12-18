@@ -178,7 +178,19 @@ function accounting(ctx) {
 }
 export function workflowStatus(directory, now = Date.now()) {
   const ctx = open(directory), costs = accounting(ctx);
-  return { ...ctx.state, next_step: ctx.workflow.steps[ctx.state.step_index].id, costs,
+  // Preserve the host's decision even if later reconciliation invalidates its evidence.
+  const reassess = [];
+  if (terminal.has(ctx.state.status)) {
+    for (const run of ctx.state.runs.filter(r => r.accepted)) {
+      try {
+        unchangedArtifacts(ctx, run);
+        if (!runStillComplete(ctx, run)) reassess.push({ run_id: run.id, reason: 'no_longer_complete' });
+      } catch {
+        reassess.push({ run_id: run.id, reason: 'evidence_changed_or_unavailable' });
+      }
+    }
+  }
+  return { ...ctx.state, reassessment_required: reassess.length > 0, reassessment_runs: reassess, next_step: ctx.workflow.steps[ctx.state.step_index].id, costs,
     remaining_seconds: ctx.state.started_at === null ? ctx.workflow.limits.timeout_seconds : Math.max(0, ctx.workflow.limits.timeout_seconds - (now - ctx.state.started_at) / 1000),
     note: 'Host decisions are attestations, not proof of tests. No candidate is integrated by workflow commands.' };
 }

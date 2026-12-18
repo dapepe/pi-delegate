@@ -1,6 +1,6 @@
 # Notices
 
-This repository is an independent Codex and Claude Code skill named **pi**. It is not an official
+This repository is an independent Codex, Claude Code and Antigravity skill named **pi**. It is not an official
 OpenAI, Pi, or OpenRouter product. Product names identify compatibility and
 inspiration; they do not imply endorsement.
 

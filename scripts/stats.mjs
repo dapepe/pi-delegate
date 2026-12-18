@@ -7,6 +7,7 @@
  * into the same observation shape before any aggregation is performed.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import process from 'node:process';
@@ -16,7 +17,7 @@ import { projectRoot, readLocal, localPath } from './project-files.mjs';
 import { readRunInventory as readCoreRunInventory } from './insights-store.mjs';
 import { validateAssessment } from './report.mjs';
 import { evaluationsMatch, readArtifactIdentity } from './evaluation.mjs';
-import { mergePolicy, validatePlan, workerPolicy } from './lib.mjs';
+import { mergePolicy, validatePlan, workerPolicy, hostLabel } from './lib.mjs';
 import { compatibleConfigurationFingerprint } from './compatible.mjs';
 
 const DAY = 86_400_000;
@@ -872,8 +873,9 @@ function sourceSummary(rows, projects, inventorySources, issues = []) {
     missing_raw_evidence_rows: missingRaw, invalid_assessment_rows: invalidAssessments, issues: issues.map(issue => safeText(issue, 'unavailable evidence', 500)), projects: projects.map(project => ({ project_id: project.project_id, project_name: project.project_name, path: project.path })) };
 }
 
-function buildCombined(rows, projects, period, bounds, inventorySources, generatedAt, issues = []) {
-  const allRows = mergeObservationRows(rows);
+function buildCombined(rows, projects, period, bounds, inventorySources, generatedAt, issues = [], filters = {}) {
+  const allRows = mergeObservationRows(rows).filter(row => (!filters.host || row.model.host === filters.host)
+    && (!filters.provider || row.model.provider === filters.provider));
   const filtered = allRows.filter(row => inPeriod(row, bounds));
   const latest = latestAssignments(filtered);
   const counts = countRows(filtered);
@@ -912,7 +914,7 @@ function buildCombined(rows, projects, period, bounds, inventorySources, generat
   });
   return {
     schema_version: STATS_SCHEMA_VERSION, generated_at: generatedAt, period: { name: period, start: bounds.start === null ? null : new Date(bounds.start).toISOString(), end: new Date(bounds.end).toISOString() },
-    selection: { projects: projects.map(project => ({ project_id: project.project_id, project_name: project.project_name, path: project.path })), explicit: true },
+    selection: { filters, projects: projects.map(project => ({ project_id: project.project_id, project_name: project.project_name, path: project.path })), explicit: true },
     summary: { ...counts, latest_assignments: latest.length, latest_completed: latestCounts.completed, latest_failed: latestCounts.failed, latest_incomplete: latestCounts.incomplete,
       unassessed: latestCounts.unassessed, assessed_coverage: { quality: latestCounts.quality_assessed, usefulness: latestCounts.usefulness_assessed, total: latest.length }, quality, usefulness },
     costs: { ...costs, note: 'Known provider charges, unreconciled estimates, and unknown requests stay separate. Reasoning is a sub-count of output. The SDK-normalized input field excludes cache read/write; totalTokens is authoritative when present, so token categories are not summed twice.' },
@@ -960,12 +962,14 @@ function collectRows(projects, out) {
 
 function nowIso(now = Date.now()) { return new Date(dateValue(now) ?? Date.now()).toISOString(); }
 
-export function aggregateStats({ repos = [], out = null, period = '30d', now = Date.now() } = {}) {
+export function aggregateStats({ repos = [], out = null, period = '30d', now = Date.now(), host, provider } = {}) {
+  if (host !== undefined) hostLabel(host);
+  const filters = { ...(host && { host }), ...(provider && { provider }) };
   const projects = readProjects(repos);
   const bounds = periodBounds(period, now);
   const collected = collectRows(projects, out);
-  const combined = buildCombined(collected.rows, projects, period, bounds, collected.inventorySources, nowIso(now), collected.issues);
-  combined.project_views = projects.map(project => buildCombined(collected.rows.filter(row => row.project_id === project.project_id || row.repo_path === project.path), [project], period, bounds, collected.inventorySources.filter(source => source.project.path === project.path), combined.generated_at, collected.issues));
+  const combined = buildCombined(collected.rows, projects, period, bounds, collected.inventorySources, nowIso(now), collected.issues, filters);
+  combined.project_views = projects.map(project => buildCombined(collected.rows.filter(row => row.project_id === project.project_id || row.repo_path === project.path), [project], period, bounds, collected.inventorySources.filter(source => source.project.path === project.path), combined.generated_at, collected.issues, filters));
   return combined;
 }
 
@@ -985,6 +989,7 @@ export function statsMarkdown(stats) {
   const s = stats || {};
   const projects = s.selection?.projects || [];
   const lines = [`# Pi statistics`, '', `Period: **${markdownCell(s.period?.name)}** · projects: **${projects.length}**`, ''];
+  for (const [key, value] of Object.entries(s.selection?.filters || {})) lines.push(`Filtered by ${key} **${markdownCell(value)}**`, '');
   if (projects.length) lines.push(`Selection: ${projects.map(project => `${markdownCell(project.project_name)} (${markdownCell(project.path)})`).join('; ')}`, '');
   const summary = s.summary || {}, quality = summary.quality || {}, usefulness = summary.usefulness || {};
   lines.push(`Assignments: **${summary.assignments ?? 0}** (${summary.latest_assignments ?? 0} latest); distinct tasks: **${summary.distinct_tasks ?? 0}**; completed: **${summary.latest_completed ?? 0}**; failed: **${summary.latest_failed ?? 0}**; incomplete: **${summary.latest_incomplete ?? 0}**.`,
@@ -1168,6 +1173,7 @@ export function recommendFromStats(stats, plan) {
 function parseArgs(args) {
   const argv = [...args];
   let command = argv.shift() || 'stats';
+  if (command === 'insights') command = 'stats';
   if (!['stats', 'recommend'].includes(command)) { argv.unshift(command); command = 'stats'; }
   const options = { repo: [], period: command === 'recommend' ? '90d' : '30d', format: 'json', tui: false };
   const seen = new Set();
@@ -1175,8 +1181,12 @@ function parseArgs(args) {
     const token = argv[i];
     assert(token.startsWith('--'), `Invalid option: ${token}`);
     const name = token.slice(2);
+    if (name === 'all-projects') {
+      assert(command === 'stats' && !options.all, 'Use --all-projects once for statistics only');
+      options.all = true; continue;
+    }
     if (name === 'tui') { assert(!options.tui, 'Duplicate --tui'); options.tui = true; continue; }
-    assert(['repo', 'out', 'period', 'format', 'plan'].includes(name), `Unknown option: ${token}`);
+    assert(['repo', 'out', 'period', 'format', 'plan'].includes(name) || (command === 'stats' && ['host', 'provider'].includes(name)), `Unknown option: ${token}`);
     assert(i + 1 < argv.length && !argv[i + 1].startsWith('--'), `Missing value for --${name}`);
     const value = argv[++i];
     if (name === 'repo') options.repo.push(value);
@@ -1195,7 +1205,17 @@ function parseArgs(args) {
  */
 export function statsMain(args = [], io = {}) {
   const { command, options } = parseArgs(args);
-  const stats = aggregateStats({ repos: options.repo, out: options.out, period: options.period });
+  if (options.all) {
+    assert(!options.repo.length && !options.out, '--all-projects uses only the explicit project list');
+    const raw = readLocal(projectRoot(io.home || os.homedir()), '.config/pi/projects.json', 65536);
+    assert(raw, 'Create ~/.config/pi/projects.json with a JSON array of absolute project roots first');
+    let roots;
+    try { roots = JSON.parse(raw); } catch { throw new Error('Invalid project list'); }
+    assert(Array.isArray(roots) && roots.length && roots.length <= 100 && roots.every(r => typeof r === 'string' && path.isAbsolute(r)), 'Expected 1–100 absolute project roots');
+    options.repo = roots;
+  }
+  const selection = { repos: options.repo, out: options.out, period: options.period, host: options.host, provider: options.provider };
+  const stats = aggregateStats(selection);
   if (command === 'recommend') {
     const loaded = planData(options.plan);
     const result = recommendFromStats(stats, loaded.plan);
@@ -1205,7 +1225,7 @@ export function statsMain(args = [], io = {}) {
   if (options.tui) {
     // Dynamic import keeps the stats reader usable in non-TTY environments and
     // avoids a module cycle between the renderer and the aggregator.
-    const reload = async () => aggregateStats({ repos: options.repo, out: options.out, period: options.period });
+    const reload = async () => aggregateStats(selection);
     return import('./tui.mjs').then(({ runTui }) => runTui(stats, { ...io, reload: io.reload || reload }));
   }
   return options.format === 'markdown' ? statsMarkdown(stats) : stats;

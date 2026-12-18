@@ -1,5 +1,5 @@
 /** Local planning advice only. No inference, model ranking, or increased allocations. */
-import { workerPolicy } from './lib.mjs';
+import { workerPolicy, reserveEstimate } from './lib.mjs';
 import { finalizationReserve } from './runtime.mjs';
 
 // A numeric cap in either the shared context or the worker task is sufficient.
@@ -14,6 +14,13 @@ export function preflightAdvice(plan, models = []) {
     const reserve = finalizationReserve(policy);
     const workingRequests = policy.max_turns - reserve.turns;
     const model = models.find(row => row.agent === agent.id);
+    if (model?.rates_for_estimate_usd_per_million && Number.isInteger(model.packet_bytes)) {
+      const afterRead = reserveEstimate({ cost: model.rates_for_estimate_usd_per_million }, model.packet_bytes,
+        Math.min(policy.max_output_tokens, model.max_output_tokens));
+      if (afterRead > Math.min(policy.per_agent_budget_usd, policy.session_budget_usd) * 0.8) {
+        advice.push(`${agent.id}: after reading the full packet, a single request could reserve about $${afterRead.toFixed(4)} using the byte ceiling and configured output cap, before tool overhead and prior spend. Narrow the packet or review output allowance. This is a planning estimate only.`);
+      }
+    }
     if (model?.effort_mapping && model.effort_mapping !== 'exact') advice.push(`${agent.id}: requested ${model.requested_effort} is not supported; the run will be reported as ${model.effective_pi_effort}. Do not describe it as ${model.requested_effort}.`);
     if (agent.read_files.length > 8 && policy.timeout_seconds <= 600) advice.push(`${agent.id}: ${agent.read_files.length} files against timeout_seconds ${policy.timeout_seconds}. On a slow route each request can take minutes; consider fewer files, an explicitly authorized longer timeout, or splitting the work into scout and implementation phases.`);
     if (agent.mode === 'write' && workingRequests < 25) advice.push(`${agent.id}: ${policy.max_turns} provider requests leave ${workingRequests} investigation/edit request(s) before ${reserve.turns} reserved finishing request(s). Estimate sequential reads and edit operations, not writable file count: one dense file can need many replacements. Narrow the candidate or explicitly allocate enough requests; this is a heuristic, not proof the task cannot finish.`);

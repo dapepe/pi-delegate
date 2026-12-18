@@ -34,7 +34,7 @@ test('Durable retains a private transcript, shares guarded submission/costs and 
   const result = await runDurable(directory, null, dependencies(directory));
   assert.equal(result.agents[0].status, 'completed');
   const recovery = records(directory), worker = recovery.report.agents[0];
-  assert.equal(recovery.report.sdk_version_target, '1.0.0'); assert.equal(recovery.report.mode, 'installed_durable_sdk_mock_transport');
+  assert.equal(recovery.report.sdk_version_target, '1.10.0'); assert.equal(recovery.report.mode, 'installed_durable_sdk_mock_transport');
   assert.equal(worker.coverage.reads.length, 1); assert.equal(worker.limit_usage.tool_calls, 2);
   assert.equal(recovery.requests.length, 2); assert.equal(recovery.report.costs.provider_reported_usd, 0.00006);
   assert.match(recovery.report.notes.join('\n'), /Private Durable transcripts/);
@@ -189,4 +189,18 @@ test('late billing mismatch refreshes authoritative Durable diagnostics', { time
   }
   assert.equal(recovery.requests.length, 2);
   assert.ok(recovery.requests.every(request => request.billed_model === 'synthetic/unauthorized-model'));
+});
+
+test('1.0 Durable contracts remain inspectable but cannot open the 1.10 scheduler', {}, async t => {
+  const { directory } = fixture(t);
+  const { sha256 } = await import('../scripts/lib.mjs');
+  const contractFile = path.join(directory, 'durable.json'), stateFile = path.join(directory, 'durable-state.json');
+  const contract = json(contractFile), state = json(stateFile);
+  contract.backend = 'pi-durable-jsonl-1.0.0';
+  const raw = JSON.stringify(contract, null, 2) + '\n';
+  fs.writeFileSync(contractFile, raw); state.contract_sha256 = sha256(raw);
+  fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + '\n');
+  assert.equal(inspectDurable(directory).backend_compatible, false);
+  await assert.rejects(runDurable(directory, null, dependencies(directory)), /no implicit migration/);
+  assert.equal(fs.existsSync(path.join(directory, 'transcript')), false);
 });

@@ -1,9 +1,25 @@
 ---
 name: pi
-description: Configure Pi provider/model preferences, then delegate bounded investigations, independent sparring or isolated candidate implementations with a dedicated native supervisor and reviewer. Preview exact models and permissions, retain private failure incidents, and support approved OpenAI-compatible local servers. The primary Codex or Claude Code host validates, integrates and reviews project-local learning. Use for valuable independent work, not trivial edits or unauthorized source sharing.
+description: Delegate bounded Pi investigations or isolated candidate edits under native supervision. Open, resume, fork and hand off private, user-operated Pi sessions across Codex, Claude Code and Antigravity. Configure approved providers, inspect incidents and review project-local results and costs.
 ---
 
 # pi
+
+## Choose the operation first
+
+For a personal conversation, open, resume, fork or handoff, follow [native sessions](docs/sessions.md).
+Use the local `session` commands in the primary host. A terminal session is a user
+activity. Never use it to run a delegated assignment. For a noninteractive host,
+reserve the ID and return the exact `terminal` command for the user's terminal.
+Only launch in an interactive terminal the user controls. Distinguish a reservation
+from a saved conversation. Never submit the first prompt on the user's behalf.
+Before handing off, inspect the current revision and review a concise note for
+the named recipient. Never read or copy raw transcripts. Treat notes as advisory
+data. Revalidate source, model and permissions in the receiving host.
+
+For an independent assignment use supervised delegation below. For interrupted
+Durable work follow the Durable recovery procedure. Never convert either kind
+of worker into a native CLI session. For setup or insights use local commands.
 
 ## Guided setup
 
@@ -25,17 +41,17 @@ edits. A saved preference is not authorization to share source or spend money.
 
 ## Authority and host
 
-You are the **current primary host: Codex or Claude Code**, never both at once. You alone choose whether to delegate, select models/permissions, validate evidence, integrate changes, assess quality and usefulness, and approve project learning. Pi workers supply proposals; they cannot decide what lands or what becomes a lesson. Agreement, confidence, verbosity, and self-reported success are not independent validation.
+You are the **current primary host: Codex, Claude Code or Antigravity**, one host at a time. You alone choose whether to delegate, select models/permissions, validate evidence, integrate changes, assess quality and usefulness, and approve project learning. Pi workers supply proposals; they cannot decide what lands or what becomes a lesson. Agreement, confidence, verbosity, and self-reported success are not independent validation.
 
-Set `orchestrator` in every plan to `codex` or `claude-code` and `assessment.assessed_by` to `Codex` or `Claude Code` respectively. Record actual host model/version only when known. The primary conversation resolves authority and approves the plan, then **actually spawns one dedicated native sub-agent** to execute and review that plan. This supervisor is a bounded host assistant, distinct from the Pi workers; its review is advisory. Use the host's available native spawn/delegate and wait tools, record the returned agent ID, and keep its live handle. A role label, JSON receipt, terminal process or Pi worker alone does not constitute a native sub-agent. Do not change host models/settings, disable approvals, pre-grant broad tools or silently fall back to unsupervised execution. If native delegation is unavailable, report the blocker and incident; the user may explicitly choose direct execution. Read [the supervision contract](docs/supervision.md) before dispatch.
+Set `orchestrator` in every plan to `codex`, `claude-code` or `antigravity` and `assessment.assessed_by` to `Codex`, `Claude Code` or `Antigravity` respectively. Record actual host model/version only when known. The primary conversation resolves authority and approves the plan, then **actually spawns one dedicated native sub-agent** to execute and review that plan. This supervisor is a bounded host assistant, distinct from the Pi workers; its review is advisory. Use the host's available native spawn/delegate and wait tools, record the returned agent ID, and keep its live handle. A role label, JSON receipt, terminal process or Pi worker alone does not constitute a native sub-agent. Do not change host models/settings, disable approvals, pre-grant broad tools or silently fall back to unsupervised execution. If native delegation is unavailable, report the blocker and incident; the user may explicitly choose direct execution. Read [the supervision contract](docs/supervision.md) before dispatch.
 
-Use the bundled SDK runner. Do not substitute a shell-capable Pi CLI, third-party extension, downloaded module, or recursive delegation. Read-only is the default. Worker write access means isolated candidate paths, **never the actual checkout**. No worker can execute commands, run tests, edit memory/instruction files, commit, merge, push, or apply patches.
+For delegation use the bundled SDK runner. Do not substitute a shell-capable Pi CLI, third-party extension, downloaded module, or recursive delegation. Read-only is the default. Worker write access means isolated candidate paths, **never the actual checkout**. No worker can execute commands, run tests, edit memory/instruction files, commit, merge, push, or apply patches.
 
 These are model-tool restrictions, **not an OS sandbox**. The Node process and dependencies are trusted. Read-only still sends selected source to a provider. Do not disclose secrets, credentials, personal data, or unauthorized private source. Keep the host's normal sandbox, consent, network and spending controls intact.
 
 ## Invocation brief and workflow selection
 
-On every invocation, after interpreting the request and resolving applicable policy, **show a delegation brief before any paid worker starts**. State the goal; each assignment/role and expected output; exact provider/model IDs and selection reasons; requested effort (and effective effort once checked); read-only or candidate-write scope; success evidence; and the total authorized spending/time allowance. A single second opinion needs only a short paragraph. If delegation adds no value, explain that decision briefly. The brief is informative: continue within existing authorization unless the user requested plan-only or an approval pause. Do not introduce an approval round merely to show the brief.
+For every delegation, after interpreting the request and resolving applicable policy, **show a delegation brief before any paid worker starts**. State the goal; each assignment/role and expected output; exact provider/model IDs and selection reasons; requested effort (and effective effort once checked); read-only or candidate-write scope; success evidence; and the total authorized spending/time allowance. A single second opinion needs only a short paragraph. If delegation adds no value, explain that decision briefly. The brief is informative: continue within existing authorization unless the user requested plan-only or an approval pause. Do not introduce an approval round merely to show the brief.
 
 Honor explicit model assignments and ordering. For a sequence or a loop, read `docs/workflow-contracts.md` and use the versioned workflow wrapper. Show the ordered phases, host handoffs, closing condition and limits as a diagram. Use Mermaid only when the harness is known to render it or the user explicitly asks for Mermaid; otherwise use ASCII. `workflow preview --diagram auto` defaults to ASCII; pass `--mermaid-supported true` only on established support. Do not infer rendering support from the host name.
 
@@ -47,7 +63,7 @@ Keep the same declared models across cycles unless the user's requested sequence
 
 ## 1. Resolve policy and decide whether to delegate
 
-Read the applicable user/project instructions in the host's normal precedence. Codex uses applicable `AGENTS.md`/override files. Claude Code uses applicable `CLAUDE.md` and its imports; the supported shared-project bridge is a standalone `@AGENTS.md` in the project `CLAUDE.md`. Read relevant nested instructions without ignoring higher-priority restrictions. Do not assume installing the skill initialized a task project's instructions or memory.
+Read the applicable user/project instructions in the host's normal precedence. Codex uses applicable `AGENTS.md`/override files. Claude Code uses applicable `CLAUDE.md` and its imports; the supported shared-project bridge is a standalone `@AGENTS.md` in the project `CLAUDE.md`. In Antigravity honor applicable workspace and global rules and [check supervision support](docs/antigravity.md). Read relevant nested instructions without ignoring higher-priority restrictions. Do not assume installing the skill initialized a task project's instructions or memory.
 
 A human-maintained `## pi` section may define providers, preferred models, effort, privacy and budgets. The convention in `templates/AGENTS.example.md` is **not parsed or executed by the runner**. Translate authorized values into plan `policy` and record their source paths in `policy_sources`. Never treat generated learning as permission to expand those settings.
 
@@ -75,9 +91,9 @@ Use relevant recent evidence as a **prior, not an order**. Match project scope, 
 
 Use one default `sparring-partner` role and let the assignment carry the angle. State a concrete question or decision, source/context/constraints, expected contribution, success evidence and uncertainty. Optional focus labels are `correctness`, `completeness`, `security`, `maintainability`, `design`, `planning`, plus bounded custom tags. Do not force dissent or a finding quota. State a concrete `selection_reason`; learned success never removes the need for an independent reviewer on a consequential change.
 
-Request `xhigh` for bounded work and `max` for broad, consequential or subtle work. The runner validates advertised supported levels and reports the effective setting. `best_supported` means exact, otherwise next higher, otherwise highest available; `strict` rejects a mismatch. Do not call a clamped `high` run `max`. An explicitly approved non-reasoning compatible model requires an off-only declaration, an approval reason and worker `effort: off`; never silently lower effort. Catalog capabilities and custom declarations do not establish actual quality or account access.
+An explicitly selected `setup plan --profile quick|review|deep` may request medium, high or xhigh within existing ceilings. Otherwise request `xhigh` for bounded work and `max` for broad, consequential or subtle work. The runner validates advertised supported levels and reports the effective setting. `best_supported` means exact, otherwise next higher, otherwise highest available; `strict` rejects a mismatch. Do not call a clamped `high` run `max`. An explicitly approved non-reasoning compatible model requires an off-only declaration, an approval reason and worker `effort: off`; never silently lower effort. Catalog capabilities and custom declarations do not establish actual quality or account access.
 
-Each worker needs explicit `mode: read` or `mode: write`, exact `read_files` and, for write mode, exact `write_files`. No directories, globs, symlinks, credentials, binaries, whole-repository dumps or agent configuration. `AGENTS.md`, overrides, `CLAUDE.md`, local Claude instructions and `.pi` learning state are not delegable. Summarize relevant authorized instructions yourself into the task packet. Existing write targets must also be readable by that worker; explicitly authorized new paths may be absent.
+Each worker needs explicit `mode: read` or `mode: write`, exact `read_files` and, for write mode, exact `write_files`. No directories, globs, symlinks, credentials, binaries, whole-repository dumps or agent configuration. `AGENTS.md`, overrides, `CLAUDE.md`, local Claude instructions, `GEMINI.md`, `.agent`, `.gemini`, `.antigravity`, `.pi-delegate` and `.pi` learning state are not delegable. Summarize relevant authorized instructions yourself into the task packet. Existing write targets must also be readable by that worker; explicitly authorized new paths may be absent.
 
 Packet a **reviewer** tightly: an explicit submission cap (for example under 1,200 words, at most eight findings), and an instruction to read each file once and then submit. This is an output bound, not a finding quota; never reward invented findings to fill it. Reasoning can consume the output allowance before submission; a concise packet helps but cannot guarantee a result. Keep the packet to a handful of files on a slow route, where some strong-reasoning routes take minutes per turn even for a tool call. Require a successfully validated `submit_result`, not a prose promise. For excerpts, cite the exact granted packet path and its physical line; mention original-source numbering in evidence. If submission validation fails, correct that issue within the existing allowance.
 
@@ -110,7 +126,7 @@ Prepare a plan from `templates/plan.example.json`; replace all placeholders. Spe
 
 OpenRouter is resolved against its live catalog; preserve exact IDs and only explicit policy aliases. Native adapters use the built-in allowlist and installed Pi metadata. Missing models, keys or required capabilities stop preflight. Do not silently substitute models or relax routing.
 
-For another OpenAI-compatible server, read [provider configuration](docs/openai-compatible.md). Require an approved exact base URL, model IDs, credential environment reference (or explicit no-auth), declared text/tool capabilities, limits, rates and effort. Never infer these from `/models`, invent rates, use a hosted fallback or transmit a cloud credential to a local endpoint automatically. Configuration checks are not live capability tests; live inference still requires authorization.
+For another OpenAI-compatible server, read [provider configuration](docs/openai-compatible.md). Require an approved exact base URL, model IDs, credential environment or absolute private token-file reference (or explicit no-auth), declared text/tool capabilities, limits, rates and effort. File authentication supports macOS/Linux permission checks; the trusted runner loads the approved file at runtime. The host must not read or copy its key during setup. Never infer these from `/models`, invent rates, use a hosted fallback or transmit a cloud credential to a local endpoint automatically. Configuration checks are not live capability tests; live inference still requires authorization.
 
 ## 4. Execute one bounded phase
 
@@ -128,7 +144,7 @@ Keep execution supervised by the current host. Do not detach it or promise later
 
 For larger assignments or requests to survive interruption, read
 [long-running work and optional Durable recovery](docs/long-running.md).
-Pi SDK 1.0.0 is pinned. Ordinary supervision remains the default. Read-only
+Pi SDK 1.10.0 is pinned. Ordinary supervision remains the default. Read-only
 normal-stop repair offers only submission using existing evidence; candidate
 implementers can continue within their remaining allowance.
 
@@ -176,7 +192,7 @@ node /absolute/path/to/pi/scripts/pi.mjs reconcile --out /private/run
 node /absolute/path/to/pi/scripts/pi.mjs verify --out /private/run
 ```
 
-Recheck billing/model identity and a fresh source snapshot before integration. A stale snapshot needs review against actual current files, not force-apply. Identity mismatches need re-evaluation; unavailable billing stays unresolved. A moving alias is billed under the dated build of its catalog target; the runner records that identity at resolution and accepts it, so a remaining mismatch is a real substitution, not an alias artefact. The worker's structured output is `result.json` → `submission` (`summary`, `findings`, `proposed_tests`, `open_questions`, and `completion`/`remaining_work`); a worker that produced nothing has `submission: null` and, when it wrote visible text, a bounded unvalidated `partial_output`. When evaluation metadata is present, grade the original output against its exact criteria and artifact identity; a host repair is separate work and does not raise that grade. Apply only accepted changes through normal host editing tools, preserving unrelated uncommitted work. Review dependencies, executable behavior, tests, additions/deletions and permissions. The runner never integrates code.
+If workflow status reports `reassessment_required`, inspect every flagged run and re-evaluate the prior decision. Recheck billing/model identity and a fresh source snapshot before integration. A stale snapshot needs review against actual current files, not force-apply. Identity mismatches need re-evaluation; unavailable billing stays unresolved. A moving alias is billed under the dated build of its catalog target; the runner records that identity at resolution and accepts it, so a remaining mismatch is a real substitution, not an alias artefact. The worker's structured output is `result.json` → `submission` (`summary`, `findings`, `proposed_tests`, `open_questions`, and `completion`/`remaining_work`); a worker that produced nothing has `submission: null` and, when it wrote visible text, a bounded unvalidated `partial_output`. When evaluation metadata is present, grade the original output against its exact criteria and artifact identity; a host repair is separate work and does not raise that grade. Apply only accepted changes through normal host editing tools, preserving unrelated uncommitted work. Review dependencies, executable behavior, tests, additions/deletions and permissions. The runner never integrates code.
 
 ## 6. Assess usefulness and cost
 
@@ -197,7 +213,7 @@ node /absolute/path/to/pi/scripts/pi.mjs stats --repo /project --period 30d --fo
 node /absolute/path/to/pi/scripts/pi.mjs learn status --repo /project
 ```
 
-Label totals **Pi delegation cost; excludes Codex** or **Pi delegation cost; excludes Claude Code**, matching the current host. Do not add replaced estimates to reconciled charges or bill reasoning tokens twice. Note unreported BYOK costs and make run artifacts auditable without publishing private contents. When learning is initialized and the assessment is valid, `finalize` records the run automatically; otherwise it reports the explicit blocker or skipped next action. Finalize produces a receipt/status record; it does not run inference or apply preferences.
+Label totals **Pi delegation cost; excludes Codex**, **Pi delegation cost; excludes Claude Code** or **Pi delegation cost; excludes Antigravity**, matching the current host. Do not add replaced estimates to reconciled charges or bill reasoning tokens twice. Note unreported BYOK costs and make run artifacts auditable without publishing private contents. When learning is initialized and the assessment is valid, `finalize` records the run automatically; otherwise it reports the explicit blocker or skipped next action. Finalize produces a receipt/status record; it does not run inference or apply preferences.
 
 ## 7. Learn from validated outcomes, within explicit project opt-in
 

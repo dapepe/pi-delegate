@@ -2,7 +2,7 @@
 
 **Yes to evidence-backed routing preferences; no to self-reinforcing agent folklore.**
 
-This feature helps the current host inspect delegation quality, usefulness, reliability and spending for a similar future task. It does not train model weights, prove a globally best model, upload feedback, run a reflection model, or spend on automatic experiments. Codex and Claude Code remain the sole reviewers and integration decision makers. The local helper aggregates **host-authored assessments**, not workers' opinions of themselves.
+This feature helps the current host inspect delegation quality, usefulness, reliability and spending for a similar future task. It does not train model weights, prove a globally best model, upload feedback, run a reflection model, or spend on automatic experiments. Codex, Claude Code and Antigravity remain the sole reviewers and integration decision makers. The local helper aggregates **host-authored assessments**, not workers' opinions of themselves.
 
 Pi 1.5.0 adds a small evaluation contract to plans and a durable run inventory. A plan may name a question or decision through its objective/context, scope, stable task ID, focus labels and criteria for each assignment. The default worker role is `sparring-partner`; older role identifiers remain readable. Use the six suggested focus labels (`correctness`, `completeness`, `security`, `maintainability`, `design`, `planning`) or bounded custom tags. Focus labels organize evidence; they do not require disagreement or a finding quota.
 

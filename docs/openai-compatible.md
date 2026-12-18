@@ -32,7 +32,31 @@ All numbers and capabilities above are illustrative. Capability metadata says **
 
 ## Authentication and transport
 
-Authentication must be `{ "type": "env", "env": "EXACT_VARIABLE_NAME" }` or explicitly `{ "type": "none" }`. The latter removes the Authorization header before transport. There is no fallback to `OPENAI_API_KEY`, the built-in OpenAI credential file, or another provider. If you explicitly name `OPENAI_API_KEY`, that exact reference is honored, so a separate route-specific variable is preferable. Key values must never appear in plans or reports.
+Authentication accepts one explicit reference:
+
+- `{ "type": "env", "env": "EXACT_VARIABLE_NAME" }` for an environment variable.
+- `{ "type": "file", "path": "/absolute/private/service.key" }` for an existing UTF-8 token file on macOS/Linux. Expand `~` before saving. The trusted runner loads it only at runtime; configuration and model checks never read it. The file must be owner-only, owned by the current user, regular, bounded and free of symlinks/hardlinks. A trailing newline is accepted. Unsafe or missing files fail without trying another credential source. Other platforms require explicit environment authentication until their private permission checks are supported.
+- `{ "type": "none" }` explicitly removes the Authorization header before transport.
+
+There is no fallback to `OPENAI_API_KEY`, the built-in OpenAI credential file, or another provider. If you explicitly name `OPENAI_API_KEY`, that exact reference is honored, so a separate route-specific reference is preferable. Key values must never appear in plans or reports. The host must not read or display the key when configuring a file reference.
+
+File authentication trusts processes running as the current user or root, which
+already control the private credential. Every ancestor must have one of those
+owners and prohibit group/other writes, except trusted sticky directories such as
+`/tmp`, whose trusted-owned children cannot be replaced by other users. Component
+identities are rechecked after opening and before reading. These checks reject
+ordinary path changes; they are not an atomic directory-relative open or protection
+against a hostile process with the same UID/root privileges. The runner never
+changes credential or directory permissions to make a read succeed.
+
+On macOS, the trusted loader also checks every component's ACL using the fixed
+`/bin/ls -ldne` OS utility with direct arguments and no shell. Any grant, unknown
+entry, failed inspection or unexpected output is rejected; deny-only ACLs such
+as the normal home-directory delete restriction are accepted. Only permission
+metadata is inspected, never credential bytes by the utility. Linux checks assume
+ordinary POSIX permissions/access ACLs, whose effective grant mask is represented
+by group mode bits. Filesystems with additional independent access controls are
+outside this file-auth contract; use explicitly configured environment auth there.
 
 URLs cannot contain credentials, query strings, fragments or backslashes. HTTPS is the default. An HTTP endpoint, including localhost or an internal network host, requires `allow_insecure_http: true` on its exact declaration. Pi only POSTs to the configured base plus `/chat/completions`; redirects and unexpected destinations fail closed. Endpoint approval does not assert that DNS, server ownership, or the infrastructure is trusted. No server discovery, authentication probing, shell, arbitrary request headers, body overrides, or executable adapter paths are accepted in policy.
 
@@ -71,7 +95,7 @@ Official server documentation illustrates why declarations need deployment-speci
 
 ## Learning identity and migration
 
-Compatible report metadata records SHA-256 fingerprints of the canonical endpoint and the complete effective route/model declaration. The configuration fingerprint includes endpoint, authentication **reference** (never its value), exact provider/model identity, context/output limits, costs and SDK serialization settings. Requested effort is recorded separately. Changing a server behind an unchanged URL or replacing weights under an unchanged model ID cannot be detected automatically; use a new route name or versioned served model ID for that change.
+Compatible report metadata records SHA-256 fingerprints of the canonical endpoint and the complete effective route/model declaration. The configuration fingerprint includes endpoint, authentication **reference** (never its value), exact provider/model identity, context/output limits, costs and SDK serialization settings. File references include the approved absolute path; key rotation does not change the fingerprint. Existing env/none declaration identities are unchanged. File-auth profiles require a runtime with file-auth support; older runtimes reject them rather than falling back. Requested effort is recorded separately. Changing a server behind an unchanged URL or replacing weights under an unchanged model ID cannot be detected automatically; use a new route name or versioned served model ID for that change.
 
 Compatible learning profiles and each compatible team member add `configuration_fingerprint` to their existing profile identity. Compact project history retains fingerprints, not endpoint URLs. This additive identity extension preserves existing built-in schema-1 and schema-2 profile bytes and digests. Existing built-in observations need no migration. Older compatible observations without a valid configuration fingerprint cannot support promotion; do not fabricate a fingerprint for historical evidence. Re-run under a new approved declaration or reconstruct it only from the original saved plan and report under explicit host review.
 

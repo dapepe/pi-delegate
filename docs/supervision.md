@@ -28,8 +28,8 @@ filesystem root. Keep incidents with that attempt for later debugging.
    brief. Include all phases in the user's existing total authorization.
 2. Invoke a **real native spawn tool** in the current host. On Codex, use the
    exposed native sub-agent tool (for example `spawn_agent`); on Claude Code use
-   its available `Agent` tool. Discover current tools rather than inventing an
-   API. Keep the default host model unless an override is explicitly authorized.
+   its available `Agent` tool. In [Antigravity](antigravity.md), verify a native
+   subagent ID, bounded assignment, monitoring and result retrieval are available. Keep the default host model unless an override is explicitly authorized.
    Do not use a user-owned new chat, an unrestricted wrapper, a new CLI host
    process or a fictitious ID as a substitute. The top-level skill stays in the
    primary conversation; a global `context: fork` is unnecessary.

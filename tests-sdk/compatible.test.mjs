@@ -43,6 +43,30 @@ test('compatible real SDK serializes approved model, effort, limits and only its
   assert.equal(result.stopReason, 'stop', result.errorMessage); assert.equal(calls, 1); assert.equal(result.responseModel || result.model, modelId);
 });
 
+test('file-auth SDK requests preserve reasoning across tool turns and keep the credential out of payloads', { skip: process.platform === 'win32' }, async t => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pi-compatible-file-sdk-')));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, 'service.key'); fs.writeFileSync(file, 'synthetic-file-token\n', { mode: 0o600 });
+  const p = policy(), route = p.openai_compatible_providers[provider];
+  route.auth = { type: 'file', path: file };
+  route.models[modelId].compat = { requires_reasoning_content: true };
+  const { model } = resolveCompatibleModel(p, { provider, model: modelId, effort: 'max' });
+  let calls = 0;
+  const adapter = await loadCompatibleAdapter(p, provider, async request => {
+    assert.equal(request.headers.get('authorization'), 'Bearer synthetic-file-token');
+    const body = await request.json(); assert.equal(body.reasoning_effort, 'max');
+    assert.ok(!JSON.stringify(body).includes('synthetic-file-token'));
+    if (calls++ === 0) return sse({ reasoning_content: 'Synthetic reasoning fixture.', tool_calls: [{ index: 0, id: 'fixture-tool', type: 'function', function: { name: 'inspect', arguments: '{}' } }] }, 'tool_calls');
+    assert.equal(body.messages.find(message => message.role === 'assistant').reasoning_content, 'Synthetic reasoning fixture.');
+    return sse({ content: 'Synthetic complete answer' });
+  });
+  const options = { reasoning: 'max', apiKey: compatibleKeyFor(p, provider, { OPENAI_API_KEY: 'unrelated-synthetic' }), maxTokens: 1000 };
+  const first = await adapter.streamSimple(model, context, options).result();
+  assert.equal(first.stopReason, 'toolUse', first.errorMessage);
+  const second = await adapter.streamSimple(model, { ...context, messages: [...context.messages, first, { role: 'toolResult', toolCallId: 'fixture-tool', toolName: 'inspect', content: [{ type: 'text', text: 'Synthetic tool result' }], isError: false, timestamp: 2 }] }, options).result();
+  assert.equal(second.stopReason, 'stop', second.errorMessage); assert.equal(calls, 2);
+});
+
 test('explicit unauthenticated non-reasoning route sends no authorization and no reasoning effort', async () => {
   const p = policy(), config = p.openai_compatible_providers[provider]; config.auth = { type: 'none' };
   config.models[modelId].supported_efforts = ['off']; config.models[modelId].non_reasoning_approval = 'Explicit synthetic test approval';

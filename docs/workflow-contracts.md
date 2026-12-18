@@ -1,6 +1,6 @@
 # Delegation briefs, sequences and bounded loops
 
-The primary Codex or Claude Code host interprets the request, shows a delegation brief,
+The primary Codex, Claude Code or Antigravity host interprets the request, shows a delegation brief,
 and drives one bounded Pi phase at a time. Each phase returns to the host for inspection,
 validation and a recorded decision. The runner never decides that a goal is satisfied,
 integrates candidates, runs tests, or starts another phase on its own.
@@ -243,3 +243,11 @@ skill when reading those records rather than relabeling their evidence. Existing
 needs no migration. Stable task IDs keep retries/cycles from increasing the count of
 distinct successful tasks. Candidate-review snapshots retain their own source provenance;
 do not relabel them as observations of the original repository.
+
+### Reassessment after closure
+
+`workflow status` recomputes `reassessment_required` and `reassessment_runs` for
+accepted runs in closed workflows. A changed identity, incomplete submission
+or unavailable report requires the primary host to review the decision.
+The original decision and files remain intact. Check this flag before relying
+on `goal_achieved` after billing reconciliation.

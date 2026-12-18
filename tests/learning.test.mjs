@@ -159,3 +159,10 @@ test('schema-2 learning keeps sanitized assignment and quality metadata with a v
   assert.equal(JSON.stringify(observation).includes('Synthetic host quality reason must not be persisted.'),false);
   assert.equal(learningSummary(f.repo,NOW).profiles[0].profile_schema_version,2);
 }));
+
+test('Antigravity observations stay separate from the other hosts', () => withFixture(f => {
+  f.make(1).record();
+  f.make(2, { host: 'antigravity' }).record();
+  f.make(3, { host: 'claude-code' }).record();
+  assert.equal(summary(f).profiles.length, 3);
+}));

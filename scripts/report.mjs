@@ -1,5 +1,5 @@
 /** Render measured facts separately from the host's explicitly supplied judgments. */
-import { assert, text, isNumber, hostLabel } from './lib.mjs';
+import { assert, text, isNumber, hostLabel, HOSTS } from './lib.mjs';
 import { explainStop } from './runtime.mjs';
 const cell = value => String(value ?? 'unknown').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '\\|').replace(/[\r\n]+/g, ' ').replace(/[\x00-\x1f\x7f]/g, '');
 const money = n => isNumber(n) ? `$${n.toFixed(6)}` : 'unknown';
@@ -16,7 +16,7 @@ export function validateAssessmentShape(input) {
   const schemaVersion = input.schema_version ?? 1;
   assert(schemaVersion === 1 || schemaVersion === 2, enumMessage('assessment.schema_version', schemaVersion, [1, 2]));
   text(input.run_id, 'assessment.run_id');
-  assert(['Codex', 'Claude Code'].includes(input.assessed_by), enumMessage('assessment.assessed_by', input.assessed_by, ['Codex', 'Claude Code']));
+  assert(Object.values(HOSTS).includes(input.assessed_by), enumMessage('assessment.assessed_by', input.assessed_by, Object.values(HOSTS)));
   text(input.overall_value, 'assessment.overall_value', 8000);
   assert(Array.isArray(input.workers), 'assessment.workers: expected an array');
   assert(Array.isArray(input.decisions) && input.decisions.length <= 1000, 'assessment.decisions: expected an array with at most 1000 items');
@@ -128,7 +128,7 @@ export function assessmentSchema() {
     description: 'Local shape validation does not verify run identity, assessor authority, original artifact hashes, criterion coverage, finding references, or duplicate identities. Use validateAssessment against the saved run before integration or learning.',
     type: 'object', required: ['run_id', 'assessed_by', 'overall_value', 'workers', 'decisions'],
     properties: {
-      schema_version: { enum: [1, 2, null], default: 1, description: 'Omitted or null retains the legacy schema-1 default.' }, run_id: string(80000), assessed_by: { enum: ['Codex', 'Claude Code'] }, overall_value: string(8000),
+      schema_version: { enum: [1, 2, null], default: 1, description: 'Omitted or null retains the legacy schema-1 default.' }, run_id: string(80000), assessed_by: { enum: Object.values(HOSTS) }, overall_value: string(8000),
       workers: { type: 'array', items: worker }, decisions: { type: 'array', maxItems: 1000, items: { type: 'object', required: ['agent_id', 'finding_id', 'decision', 'reason', 'validation', 'integration'], properties: {
         agent_id: string(80000), finding_id: string(80000), decision: { enum: ['accept', 'reject', 'defer'] }, reason: string(8000), validation: string(8000), integration: string(8000)
       } } }

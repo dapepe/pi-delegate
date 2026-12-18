@@ -87,3 +87,15 @@ test('installer rejects dangling symlink destinations without following or delet
 test('release packaging rejects nested learning or host state and case-varied credential files',()=>{
   for(const name of ['.pi','.claude','.agents','.codex','Credentials.JSON','Auth.JSON']){const t=temp();try{fs.mkdirSync(path.join(t.base,'docs'));if(name.startsWith('.')){fs.mkdirSync(path.join(t.base,'docs',name));fs.writeFileSync(path.join(t.base,'docs',name,'private-history.json'),'private fixture');}else fs.writeFileSync(path.join(t.base,'docs',name),'private fixture');assert.throws(()=>releaseFiles(t.base),/Private\/runtime/);}finally{t.cleanup();}}
 });
+
+test('Antigravity shares the Codex discovery location and all installs each path once', async () => {
+  const { destinations, parseInstallArgs } = await import('../scripts/install.mjs'), t = temp();
+  try {
+    const target = destinations(parseInstallArgs(['--host', 'antigravity']), t.base, {})[0];
+    assert.equal(target.host, 'antigravity');
+    assert.equal(target.destination, path.join(fs.realpathSync(t.base), '.agents/skills/pi'));
+    const all = destinations(parseInstallArgs(['--host', 'all']), t.base, {});
+    assert.equal(all.length, 2);
+    assert.deepEqual(all, destinations({ host: 'both' }, t.base, {}));
+  } finally { t.cleanup(); }
+});

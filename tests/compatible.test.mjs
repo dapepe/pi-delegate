@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import childProcess from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { mergePolicy, validatePlan, sha256 } from '../scripts/lib.mjs';
 import { validateCompatibleProviders, compatibleKeyFor, resolveCompatibleModel, compatibleConfigurationFingerprint } from '../scripts/compatible.mjs';
@@ -35,6 +36,180 @@ test('compatible credential lookup cannot fall back to unrelated OpenAI credenti
   assert.equal(compatibleKeyFor(p, provider, { PI_FIXTURE_TOKEN: 'fixture-only' }), 'fixture-only');
   p.openai_compatible_providers[provider].auth = { type: 'none' };
   assert.equal(compatibleKeyFor(p, provider, { OPENAI_API_KEY: 'unrelated-synthetic' }), 'pi-explicit-no-auth');
+});
+
+function fileAuthFixture(t) {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pi-compatible-auth-')));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, 'service.key'), p = policy();
+  fs.writeFileSync(file, 'synthetic-file-token\r\n', { mode: 0o600 });
+  p.openai_compatible_providers[provider].auth = { type: 'file', path: file };
+  return { root, file, p };
+}
+
+test('file authentication declares one normalized absolute path without reading credentials', t => {
+  const { root, p } = fileAuthFixture(t);
+  p.openai_compatible_providers[provider].auth.path = path.join(root, 'absent.key');
+  assert.doesNotThrow(() => resolveCompatibleModel(p, agent()));
+  for (const auth of [
+    { type: 'file', path: '~/service.key' }, { type: 'file', path: 'service.key' },
+    { type: 'file', path: `${root}${path.sep}..${path.sep}service.key` },
+    { type: 'file', path: path.join(root, 'absent.key'), env: 'PI_FIXTURE_TOKEN' },
+    { type: 'env', env: 'PI_FIXTURE_TOKEN', path: path.join(root, 'absent.key') },
+    { type: 'none', path: path.join(root, 'absent.key') }
+  ]) {
+    p.openai_compatible_providers[provider].auth = auth;
+    assert.throws(() => validateCompatibleProviders(p.openai_compatible_providers));
+  }
+});
+
+test('runtime file authentication uses only the approved file and observes key rotation', { skip: process.platform === 'win32' }, t => {
+  const { file, p } = fileAuthFixture(t), before = compatibleConfigurationFingerprint(p, provider, 'fixture/model');
+  assert.equal(compatibleKeyFor(p, provider, { PI_FIXTURE_TOKEN: 'unrelated-synthetic' }), 'synthetic-file-token');
+  fs.writeFileSync(file, 'rotated-synthetic-token\n');
+  assert.equal(compatibleKeyFor(p, provider), 'rotated-synthetic-token');
+  assert.equal(compatibleConfigurationFingerprint(p, provider, 'fixture/model'), before);
+  const metadata = JSON.stringify(resolveCompatibleModel(p, agent()).metadata);
+  assert.ok(!metadata.includes('rotated-synthetic-token'));
+  fs.unlinkSync(file);
+  assert.throws(() => compatibleKeyFor(p, provider, { PI_FIXTURE_TOKEN: 'unrelated-synthetic' }), /no credential fallback/);
+});
+
+test('file authentication rejects public, linked and nonregular credentials', { skip: process.platform === 'win32' }, t => {
+  const { root, file, p } = fileAuthFixture(t);
+  fs.chmodSync(file, 0o644); assert.throws(() => compatibleKeyFor(p, provider), /unsafe/);
+  fs.chmodSync(file, 0o600);
+  const link = path.join(root, 'link.key'); fs.symlinkSync(file, link);
+  p.openai_compatible_providers[provider].auth.path = link;
+  assert.throws(() => compatibleKeyFor(p, provider), /unsafe/);
+  const parentLink = path.join(root, 'alias'); fs.symlinkSync(root, parentLink);
+  p.openai_compatible_providers[provider].auth.path = path.join(parentLink, 'service.key');
+  assert.throws(() => compatibleKeyFor(p, provider), /unsafe/);
+  p.openai_compatible_providers[provider].auth.path = file;
+  fs.linkSync(file, path.join(root, 'hardlink.key'));
+  assert.throws(() => compatibleKeyFor(p, provider), /unsafe/);
+  p.openai_compatible_providers[provider].auth.path = root;
+  assert.throws(() => compatibleKeyFor(p, provider), /unsafe/);
+});
+
+test('malformed credential files fail without disclosing their bytes or changing the file', { skip: process.platform === 'win32' }, t => {
+  const { file, p } = fileAuthFixture(t);
+  for (const bytes of [Buffer.from(''), Buffer.from('synthetic-secret\nsecond-token'), Buffer.from('synthetic-secret\0'), Buffer.from([0xff, 0xfe]), Buffer.alloc(16385, 65)]) {
+    fs.writeFileSync(file, bytes);
+    assert.throws(() => compatibleKeyFor(p, provider), error => !error.message.includes('synthetic-secret') && /credential/.test(error.message));
+    assert.deepEqual(fs.readFileSync(file), bytes);
+  }
+});
+
+test('credential replacement between inspection and open is refused before reading', { skip: process.platform === 'win32' }, t => {
+  const { root, file, p } = fileAuthFixture(t), replacement = path.join(root, 'replacement.key');
+  fs.writeFileSync(replacement, 'replacement-synthetic-token', { mode: 0o600 });
+  const open = fs.openSync, read = fs.readSync; let reads = 0;
+  fs.openSync = (filename, ...args) => {
+    if (filename === file) fs.renameSync(replacement, file);
+    return open(filename, ...args);
+  };
+  fs.readSync = (...args) => { reads++; return read(...args); };
+  try {
+    assert.throws(() => compatibleKeyFor(p, provider), /unsafe/);
+    assert.equal(reads, 0);
+  } finally { fs.openSync = open; fs.readSync = read; }
+});
+
+for (const restore of [false, true]) test(`ancestor substitution is refused before reading, including restoration=${restore}`, { skip: process.platform === 'win32' }, t => {
+  const { root, p } = fileAuthFixture(t), parent = path.join(root, 'parent'), preserved = path.join(root, 'preserved'), other = path.join(root, 'other');
+  for (const directory of [parent, other]) fs.mkdirSync(directory, { mode: 0o700 });
+  const file = path.join(parent, 'service.key');
+  fs.writeFileSync(file, 'approved-synthetic-token', { mode: 0o600 });
+  fs.writeFileSync(path.join(other, 'service.key'), 'other-synthetic-token', { mode: 0o600 });
+  p.openai_compatible_providers[provider].auth.path = file;
+  const inspect = fs.lstatSync, open = fs.openSync, read = fs.readSync; let swapped = false, reads = 0;
+  fs.lstatSync = (filename, ...args) => {
+    const stat = inspect(filename, ...args);
+    if (filename === parent && !swapped) {
+      fs.renameSync(parent, preserved); fs.symlinkSync(other, parent); swapped = true;
+    }
+    return stat;
+  };
+  fs.openSync = (filename, ...args) => {
+    const fd = open(filename, ...args);
+    if (filename === file && restore) { fs.unlinkSync(parent); fs.renameSync(preserved, parent); }
+    return fd;
+  };
+  fs.readSync = (...args) => { reads++; return read(...args); };
+  try {
+    assert.throws(() => compatibleKeyFor(p, provider), /unsafe/);
+    assert.equal(swapped, true); assert.equal(reads, 0);
+  } finally { fs.lstatSync = inspect; fs.openSync = open; fs.readSync = read; }
+});
+
+test('credential ancestry rejects other-user ownership and shared non-sticky writes', { skip: process.platform === 'win32' }, t => {
+  const { root, p } = fileAuthFixture(t), parent = path.join(root, 'parent');
+  fs.mkdirSync(parent, { mode: 0o700 });
+  const file = path.join(parent, 'service.key'); fs.writeFileSync(file, 'synthetic-token', { mode: 0o600 });
+  p.openai_compatible_providers[provider].auth.path = file;
+  for (const mode of [0o770, 0o777]) {
+    fs.chmodSync(parent, mode); assert.throws(() => compatibleKeyFor(p, provider), /unsafe/);
+  }
+  fs.chmodSync(parent, 0o700);
+  const inspect = fs.lstatSync;
+  fs.lstatSync = (filename, ...args) => {
+    const stat = inspect(filename, ...args);
+    return filename === parent ? Object.assign(Object.create(Object.getPrototypeOf(stat)), stat, { uid: process.getuid() === 12345 ? 12346 : 12345 }) : stat;
+  };
+  try { assert.throws(() => compatibleKeyFor(p, provider), /unsafe/); }
+  finally { fs.lstatSync = inspect; }
+});
+
+test('trusted sticky ancestry supports private temporary token files', { skip: process.platform === 'win32' }, t => {
+  const { root, p } = fileAuthFixture(t), parent = path.join(root, 'sticky');
+  fs.mkdirSync(parent, { mode: 0o700 }); fs.chmodSync(parent, 0o1777);
+  const file = path.join(parent, 'service.key'); fs.writeFileSync(file, 'synthetic-token', { mode: 0o600 });
+  p.openai_compatible_providers[provider].auth.path = file;
+  assert.equal(compatibleKeyFor(p, provider), 'synthetic-token');
+});
+
+test('macOS ACL grants on private credentials or ancestors fail before reading', { skip: process.platform !== 'darwin' }, t => {
+  const { root, file, p } = fileAuthFixture(t), read = fs.readSync;
+  let reads = 0;
+  fs.readSync = (...args) => { reads++; return read(...args); };
+  try {
+    for (const [target, grant] of [[file, 'user:nobody allow read,write'], [root, 'user:nobody allow add_file,delete_child,search']]) {
+      const added = spawnSync('/bin/chmod', ['+a', grant, target], { encoding: 'utf8' });
+      assert.equal(added.status, 0, 'Synthetic ACL creation must succeed');
+      assert.equal(fs.statSync(target).mode & 0o077, 0, 'ACL grant is invisible to mode bits');
+      assert.throws(() => compatibleKeyFor(p, provider), /unsafe/);
+      assert.equal(reads, 0);
+      assert.equal(spawnSync('/bin/chmod', ['-N', target]).status, 0);
+    }
+    assert.equal(spawnSync('/bin/chmod', ['+a', 'user:nobody deny delete', root]).status, 0);
+    assert.equal(compatibleKeyFor(p, provider), 'synthetic-file-token', 'Deny-only ancestry does not broaden access');
+  } finally { fs.readSync = read; spawnSync('/bin/chmod', ['-N', file]); spawnSync('/bin/chmod', ['-N', root]); }
+});
+
+test('macOS unavailable or malformed ACL metadata fails closed without reading', { skip: process.platform !== 'darwin' }, t => {
+  const { p } = fileAuthFixture(t), spawn = childProcess.spawnSync, read = fs.readSync;
+  let reads = 0;
+  fs.readSync = (...args) => { reads++; return read(...args); };
+  try {
+    for (const result of [
+      { error: new Error('synthetic inspection failure'), status: null, stdout: '', stderr: '' },
+      { status: 0, stdout: 'unrecognized metadata\n', stderr: '' },
+      { status: 0, stdout: 'drwx------ 1 501 20 1 Jan 1 00:00 /synthetic\n', stderr: 'synthetic warning' },
+      { status: 0, stdout: 'drwx------+ 1 501 20 1 Jan 1 00:00 /synthetic\n', stderr: '' },
+      { status: 0, stdout: 'drwx------+ 1 501 20 1 Jan 1 00:00 /synthetic\n 0: ABCDEFAB-CDEF-ABCD-EFAB-CDEF0000000C unknown read\n', stderr: '' }
+    ]) {
+      childProcess.spawnSync = () => result;
+      assert.throws(() => compatibleKeyFor(p, provider), /unsafe/);
+      assert.equal(reads, 0);
+    }
+  } finally { childProcess.spawnSync = spawn; fs.readSync = read; }
+});
+
+test('changing a credential file reference changes configuration identity, not key values', t => {
+  const { root, p } = fileAuthFixture(t), before = compatibleConfigurationFingerprint(p, provider, 'fixture/model');
+  p.openai_compatible_providers[provider].auth.path = path.join(root, 'other.key');
+  assert.notEqual(compatibleConfigurationFingerprint(p, provider, 'fixture/model'), before);
 });
 
 test('compatible resolver declares unverified capabilities, exact identities and transparent effort', () => {

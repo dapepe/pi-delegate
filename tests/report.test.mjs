@@ -100,3 +100,10 @@ test('assessment CLI emits a schema and validates shape or run without inference
     assert.deepEqual(new Map(fs.readdirSync(base).map(name => [name, fs.readFileSync(path.join(base, name), 'utf8')])), before);
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
+
+test('Antigravity assessments and cost exclusions follow the recorded host', () => {
+  const r = { ...report(), orchestrator: 'antigravity' }, a = { ...assessment(), assessed_by: 'Antigravity' };
+  validateAssessment(a, r);
+  assert.match(markdownReport(r, a), /excludes Antigravity/);
+  assert.throws(() => validateAssessment(assessment(), r));
+});

@@ -1,10 +1,10 @@
 # pi Delegate
 
-**Codex or Claude Code decides. Pi workers investigate, challenge, implement, and propose.**
+**Codex, Claude Code or Antigravity decides. Pi workers investigate, challenge, implement, and propose.**
 
 A standalone skill for bounded multi-model coding delegation through Pi. The current host selects models, context, thinking effort and permissions; independently validates the results; and alone decides what to integrate. A default independent `sparring-partner` can review bugs, gaps, security, cleanup, implementation/design alternatives, plans or task definitions against a concrete assignment. Workers can review *and* implement: a `mode: write` worker edits an isolated candidate overlay and hands back a patch, never the real checkout. Optional project-local learning turns validated outcomes into compact, reviewed routing preferences in `AGENTS.md`.
 
-Each invocation begins with a delegation brief showing assignments, model choices,
+Each delegation begins with a delegation brief showing assignments, model choices,
 permissions and completion criteria, followed by a real host-native supervisor
 sub-agent that monitors Pi execution and reviews its results. The primary host
 retains final validation, permission and integration decisions. Failed/incomplete
@@ -15,11 +15,28 @@ request: the host shows its Mermaid/ASCII diagram, coordinates each phase, and v
 the closing condition within one shared budget and deadline. See
 [workflow contracts and examples](docs/workflow-contracts.md).
 
-For larger tasks, interruption recovery and the proposed integration with upstream
-Pi 1.0/Pi Durable, see [long-running work](docs/long-running.md). Pi SDK 1.0.0 is pinned; an optional experimental Durable backend supports
+For larger tasks and interruption recovery, see [long-running work](docs/long-running.md). Pi SDK 1.10.0 is pinned; an optional experimental Durable backend supports
 host-approved crash recovery for one read-only worker.
 
-The repository root is the complete skill. Its name and install directory are **pi** on both hosts. This is an independent MIT-licensed project, not an official OpenAI, Anthropic, Pi or OpenRouter product.
+The repository root is the complete skill. Its name and install directory are **pi** on all three hosts. This is an independent MIT-licensed project, not an official OpenAI, Anthropic, Pi or OpenRouter product.
+
+## Native sessions and handoffs
+
+Use **delegate** for an independent assignment with file and cost limits. Use
+**session** for a personal Pi conversation you can continue in another host.
+From the project directory on macOS or Linux, after installing the CLI and skill, try
+
+```sh
+runner="$HOME/.agents/skills/pi/scripts/pi.mjs"
+node "$runner" session new --id sync-design --host codex --name "Sync design" --launch
+node "$runner" session list
+node "$runner" session resume --id sync-design --host codex
+```
+
+Send a first message before exiting to save the conversation. These commands start
+Pi with tools and project discovery disabled. Pi handles billing separately.
+See [native sessions](docs/sessions.md) for private local handoffs and forks,
+and [Antigravity](docs/antigravity.md) for host setup and supervision.
 
 ## Why I built this
 
@@ -29,19 +46,20 @@ I am curious to learn how others use different models and skills — happy to di
 
 ## Install
 
-Requires **Node.js 22.19.0+**, npm, a local host with native sub-agent and script tools, and an approved provider route (a key unless explicitly configured as no-auth). Pi SDK is pinned to **1.0.0**; a separate global Pi CLI is not needed. [Pinned SDK requirement](https://raw.githubusercontent.com/earendil-works/pi/v1.0.0/packages/agent/package.json).
+Requires **Node.js 22.19.0+**, npm, a local host with native sub-agent and script tools, and an approved provider route (a key unless explicitly configured as no-auth). Pi SDK is pinned to **1.10.0**; supervised tasks run without a global CLI. Interactive sessions use Pi CLI 1.10.0. [Pinned SDK requirement](https://raw.githubusercontent.com/earendil-works/pi/v1.10.0/packages/agent/package.json).
 
 Extract the ZIP or clone the repository, then run from its root:
 
 ```sh
-node scripts/install.mjs --host both
+node scripts/install.mjs --host all
 ```
 
-Use `--host codex` or `--host claude-code` for one host. The default remains Codex for compatibility.
+Use `--host codex`, `--host antigravity` or `--host claude-code` for one host. The default remains Codex for compatibility.
 
 | Host | Personal installation | Invocation |
 | --- | --- | --- |
 | Codex | `~/.agents/skills/pi` | Select **pi** in Desktop Skills; `$pi` in CLI/IDE |
+| Antigravity | `~/.agents/skills/pi` (shared with Codex) | Select **pi** |
 | Claude Code | `~/.claude/skills/pi` | `/pi` |
 
 These are the hosts' documented skill locations. Claude's `CLAUDE_CONFIG_DIR` is honored for a relocated personal configuration. [Codex skills](https://developers.openai.com/codex/skills), [Claude Code skills](https://code.claude.com/docs/en/skills).
@@ -82,7 +100,7 @@ Independently verify every accepted contribution before integration.
 Report usefulness and Pi cost. Use project learning only when it is enabled.
 ```
 
-For repository-only installation, add `--repo /absolute/project/root`; the corresponding destinations are `.agents/skills/pi` and `.claude/skills/pi`. A local installation does not provision remote/Cowork sessions or bypass host sandbox/network approval. Full guides: [both hosts](docs/install.md), [Codex Desktop](docs/desktop-install.md), [Claude Code](docs/claude-code-install.md).
+For repository-only installation, add `--repo /absolute/project/root`; the corresponding destinations are `.agents/skills/pi` and `.claude/skills/pi`. A local installation does not provision remote/Cowork sessions or bypass host sandbox/network approval. Full guides: [all three hosts](docs/install.md), [Codex Desktop](docs/desktop-install.md), [Claude Code](docs/claude-code-install.md).
 
 ## Set up your preferences
 
@@ -132,7 +150,7 @@ Defaults allow at most three workers, two concurrent, $2 per worker and $5 per *
 
 Each worker gets 12 provider requests, 60 tool calls and 600 seconds, with a separate 600-second per-request deadline. The last two requests, the last tool slot and the final 120 seconds are reserved **inside** those limits so the worker submits what it has instead of timing out with nothing; in that window only `submit_result` is accepted. A model that stops without submitting gets one bounded same-session follow-up, and a truncated response gets one submission-only attempt — same model, effort, counters, deadline and ledger, never a fresh run. Candidate edits and counters are checkpointed during the run, so a killed process does not lose finished work. A worker may carry its own smaller `limits`; it can never raise a plan ceiling. See [stops and recovery](docs/troubleshooting.md).
 
-Append the relevant [AGENTS.md configuration example](templates/AGENTS.example.md) to existing human-maintained project instructions. The host resolves instruction precedence and compiles a validated JSON plan; the runner never parses arbitrary Markdown as executable configuration. Set the actual `orchestrator` to `codex` or `claude-code`; assessments use `Codex` or `Claude Code`. An optional `evaluation` block keeps a stable task ID, assignment criteria and six standard focus labels (`correctness`, `completeness`, `security`, `maintainability`, `design`, `planning`) alongside the plan. See [configuration](docs/configuration.md).
+Append the relevant [AGENTS.md configuration example](templates/AGENTS.example.md) to existing human-maintained project instructions. The host resolves instruction precedence and compiles a validated JSON plan; the runner never parses arbitrary Markdown as executable configuration. Set the actual `orchestrator` to `codex`, `claude-code` or `antigravity`; assessments use `Codex`, `Claude Code` or `Antigravity`. An optional `evaluation` block keeps a stable task ID, assignment criteria and six standard focus labels (`correctness`, `completeness`, `security`, `maintainability`, `design`, `planning`) alongside the plan. See [configuration](docs/configuration.md).
 
 ## Delegating implementation
 

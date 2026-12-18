@@ -1,5 +1,9 @@
 /** Explicit, data-only OpenAI Chat Completions routes. No discovery, code loading from policy, or credential fallback. */
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { TextDecoder } from 'node:util';
+import childProcess from 'node:child_process';
 
 const LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 const NO_AUTH_KEY = 'pi-explicit-no-auth'; // SDK requires a nonempty key; never sent over the wire.
@@ -28,10 +32,16 @@ export function validateCompatibleProviders(registry = {}) {
     keys(config, ['base_url', 'allow_insecure_http', 'auth', 'models'], 'compatible provider');
     if (config.allow_insecure_http !== undefined) check(typeof config.allow_insecure_http === 'boolean', 'allow_insecure_http must be boolean');
     compatibleEndpoint(config);
-    keys(config.auth, ['type', 'env'], 'compatible auth');
-    check(['none', 'env'].includes(config.auth.type), 'Compatible auth.type must be none or env');
-    if (config.auth.type === 'env') check(typeof config.auth.env === 'string' && /^[A-Z][A-Z0-9_]{0,127}$/.test(config.auth.env), 'Compatible auth.env must name one exact environment variable');
-    else check(config.auth.env === undefined, 'auth none cannot include an environment variable');
+    keys(config.auth, ['type', 'env', 'path'], 'compatible auth');
+    check(['none', 'env', 'file'].includes(config.auth.type), 'Compatible auth.type must be none, env or file');
+    if (config.auth.type === 'env') {
+      check(typeof config.auth.env === 'string' && /^[A-Z][A-Z0-9_]{0,127}$/.test(config.auth.env), 'Compatible auth.env must name one exact environment variable');
+      check(config.auth.path === undefined, 'auth env cannot include a file path');
+    } else if (config.auth.type === 'file') {
+      text(config.auth.path, 'compatible auth.path', 4096);
+      check(path.isAbsolute(config.auth.path) && path.normalize(config.auth.path) === config.auth.path, 'Compatible auth.path must be a normalized absolute path; expand ~ before saving');
+      check(config.auth.env === undefined, 'auth file cannot include an environment variable');
+    } else check(config.auth.env === undefined && config.auth.path === undefined, 'auth none cannot include an environment variable or file path');
     object(config.models, 'compatible models');
     check(Object.keys(config.models).length > 0 && Object.keys(config.models).length <= 256, 'Compatible route needs 1–256 exact model declarations');
     for (const [id, model] of Object.entries(config.models)) {
@@ -66,11 +76,64 @@ function routeFor(policy, provider) {
   return config;
 }
 
+function readCompatibleCredential(filename) {
+  check(['darwin', 'linux'].includes(process.platform), 'Compatible file authentication requires supported macOS/Linux permission checks; use explicit env authentication on other platforms');
+  const maximum = 16384;
+  let fd;
+  try {
+    // Node has no portable openat API. Prevent other users from changing the
+    // ancestry; current-user and root processes already control this private key.
+    const trustedDirectory = stat => stat.isDirectory() && [0, process.getuid()].includes(stat.uid) && (!(stat.mode & 0o022) || Boolean(stat.mode & 0o1000));
+    // Reject links in every component. Profiles store the expanded absolute path;
+    // resolution/model checks never open it. Only runtime credential loading does.
+    const root = path.parse(filename).root;
+    let current = root, before;
+    const rootStat = fs.lstatSync(root);
+    check(trustedDirectory(rootStat), 'Credential root must have trusted ownership and permissions');
+    const components = [{ filename: root, stat: rootStat }];
+    const parts = filename.slice(root.length).split(path.sep);
+    for (const [index, part] of parts.entries()) {
+      current = path.join(current, part); before = fs.lstatSync(current);
+      check(!before.isSymbolicLink(), 'Credential file path cannot contain symlinks');
+      check(index === parts.length - 1 ? before.isFile() : trustedDirectory(before), 'Credential ancestry must be owned by current user/root and protected against other-user replacement');
+      components.push({ filename: current, stat: before });
+    }
+    fd = fs.openSync(filename, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+    const stat = fs.fstatSync(fd);
+    check(stat.isFile() && stat.nlink === 1 && stat.size <= maximum && stat.dev === before.dev && stat.ino === before.ino, 'Credential file changed, is linked or is oversized');
+    check((stat.mode & 0o077) === 0 && stat.uid === process.getuid(), 'Credential file must be private and owned by the current user');
+    // O_NOFOLLOW protects the final component only. Revalidate the complete
+    // ancestry and final pathname after open, before reading from its descriptor.
+    for (const component of components) {
+      const after = fs.lstatSync(component.filename), previous = component.stat;
+      check(!after.isSymbolicLink() && after.dev === previous.dev && after.ino === previous.ino && after.mode === previous.mode && after.uid === previous.uid, 'Credential path changed during loading');
+      if (process.platform === 'darwin') {
+        // macOS ACL grants are not represented in stat.mode. Inspect metadata
+        // with the fixed OS utility, direct argv/no shell and no credential bytes.
+        // Numeric identities avoid account-name parsing; deny-only ACLs are safe.
+        const acl = childProcess.spawnSync('/bin/ls', ['-ldne', component.filename], { encoding: 'utf8', env: { LC_ALL: 'C' }, timeout: 1000, maxBuffer: 32768, stdio: ['ignore', 'pipe', 'pipe'] });
+        check(!acl.error && acl.status === 0 && acl.stderr === '', 'Credential ACL inspection failed');
+        const lines = acl.stdout.trimEnd().split('\n');
+        check(/^[d-][rwxstST-]{9}[+@]?\s+\d+\s/.test(lines[0]), 'Unexpected credential metadata');
+        check(!lines[0].slice(0, 11).includes('+') || lines.length > 1, 'Credential ACL entries unavailable');
+        check(lines.slice(1).every((line, index) => new RegExp(`^ ${index}: [A-Fa-f0-9]{8}(?:-[A-Fa-f0-9]{4}){3}-[A-Fa-f0-9]{12}(?: inherited)? deny [a-z_,]+$`).test(line)), 'Credential ancestry cannot contain ACL grants');
+      }
+    }
+    check(fs.realpathSync(filename) === filename, 'Credential path was redirected during loading');
+    const buffer = Buffer.alloc(maximum + 1); let length = 0, count;
+    while (length < buffer.length && (count = fs.readSync(fd, buffer, length, buffer.length - length, null)) > 0) length += count;
+    check(length <= maximum, 'Credential file exceeds its byte limit');
+    return new TextDecoder('utf8', { fatal: true }).decode(buffer.subarray(0, length));
+  } catch {
+    throw new Error('Configured compatible credential file is unavailable, unsafe or invalid; no credential fallback is allowed');
+  } finally { if (fd !== undefined) fs.closeSync(fd); }
+}
+
 export function compatibleKeyFor(policy, provider, env = process.env) {
   const { auth } = routeFor(policy, provider);
   if (auth.type === 'none') return NO_AUTH_KEY;
-  const value = Object.hasOwn(env, auth.env) ? env[auth.env] : null;
-  check(typeof value === 'string' && value.trim().length > 0, `Missing explicitly configured ${auth.env}; no credential fallback is allowed`);
+  const value = auth.type === 'file' ? readCompatibleCredential(auth.path) : Object.hasOwn(env, auth.env) ? env[auth.env] : null;
+  check(typeof value === 'string' && value.trim().length > 0, auth.type === 'file' ? 'Configured compatible credential file is empty; no credential fallback is allowed' : `Missing explicitly configured ${auth.env}; no credential fallback is allowed`);
   const key = value.trim();
   check(key.length <= 8192 && !/\s|[\x00-\x1f\x7f]/.test(key), 'Invalid compatible API credential');
   return key;
@@ -84,7 +147,7 @@ export function resolveCompatibleModel(policy, agent) {
   let effective = agent.effort, mapping = 'exact';
   if (!reasoning) check(agent.effort === 'off', 'Approved non-reasoning model requires explicit agent effort: off; no silent effort downgrade');
   else {
-    check(['xhigh', 'max'].includes(agent.effort), 'Reasoning route requires requested effort xhigh or max');
+    check(['medium', 'high', 'xhigh', 'max'].includes(agent.effort), 'Reasoning route requires medium, high, xhigh or max effort');
     if (!supported.includes(agent.effort)) {
       check(policy.effort_policy !== 'strict', `Model does not support requested effort ${agent.effort}; strict policy forbids mapping`);
       const known = LEVELS.filter(e => supported.includes(e));
@@ -172,7 +235,7 @@ export async function loadCompatibleAdapter(policy, provider, fetcher = globalTh
         verifyPayload(JSON.parse(await request.clone().text()));
         const headers = new Headers(request.headers);
         for (const header of ['authorization', 'cookie', 'proxy-authorization', 'openai-organization', 'openai-project']) headers.delete(header);
-        if (config.auth.type === 'env') headers.set('authorization', `Bearer ${key}`);
+        if (config.auth.type !== 'none') headers.set('authorization', `Bearer ${key}`);
         const response = await fetcher(new Request(request, { headers, redirect: 'error', credentials: 'omit' }));
         check(!response.redirected && !(response.status >= 300 && response.status < 400) && (!response.url || response.url === endpoint), 'Compatible endpoint redirects are forbidden');
         return response;

@@ -1,7 +1,7 @@
-# Long-running work and Pi 1.0
+# Long-running work and Pi Durable
 
 The skill pins Agent Core, Pi AI and the experimental Pi Durable package to
-**1.0.0**, with Chord **1.0.0**. Ordinary supervision remains the default: bounded
+**1.10.0**, with Chord **1.10.0**. Ordinary supervision remains the default: bounded
 live workers, completion repair, isolated candidate checkpoints and host-controlled
 workflows. The optional Durable path stores a transcript and supports explicit,
 host-present recovery for **one standalone read-only worker on POSIX**.
@@ -67,7 +67,7 @@ JSONL with `fsync: true`, adds an exclusive ownership protocol and disables
 compaction, deferred work and automatic retries. It installs no default coding,
 shell, MCP, environment or subagent extension. Upstream capabilities outside
 this adapter are not skill permissions. See the
-[versioned Durable README](https://github.com/earendil-works/pi/blob/v1.0.0/packages/durable/README.md).
+[versioned Durable README](https://github.com/earendil-works/pi/blob/v1.10.0/packages/durable/README.md).
 
 ## Optional Durable execution
 
@@ -210,11 +210,11 @@ identity and migration tests; do not relabel these reports as `pi_sdk`.
 The ordinary SDK migration replaces removed `shouldStopAfterTurn` with `finishTurn`.
 Submission-only finalization now appends a transcript system/tool-removal delta
 and retains the execution guard. Existing constraints remain in force. The
-[versioned Agent changelog](https://github.com/earendil-works/pi/blob/v1.0.0/packages/agent/CHANGELOG.md)
+[versioned Agent changelog](https://github.com/earendil-works/pi/blob/v1.10.0/packages/agent/CHANGELOG.md)
 explains the upstream API transition.
 
 Existing plans, reports and learning history are not rewritten. Ordinary new
-reports declare SDK `1.0.0`; existing profile identity already includes SDK version,
+reports declare SDK `1.10.0`; existing profile identity already includes SDK version,
 so older evidence stays separate. Promotion thresholds/model-version grouping
 rules are unchanged. New result checkpoint fields `pending_completion` and
 `halt_reason` are additive. Durable contract/state and recovery ledger each start
@@ -229,3 +229,21 @@ quality, power-failure recovery or host UI integration. See the current
 [validation record](../references/validation.md). Live smoke tests need separate
 spending approval; installation updates and system changes keep their normal
 explicit authorization.
+
+### Upgrading from Pi SDK 1.0.0 to 1.10.0
+
+New sessions use backend `pi-durable-jsonl-1.10.0`. The 1.10 adapter implements
+explicit document checkpoints, maps Agent tool content to Durable output and
+disables auth discovery. After a confirmed hard interruption, Pi may settle a
+pending generation as interrupted. Only approved recovery can issue a single
+continuation of that turn through the same admission and cost ledger. Automatic
+provider retries remain disabled. Committed read and submission receipts are
+reused. The original deadlines, counter ceilings and unknown charges remain.
+
+Legacy backend `pi-durable-jsonl-1.0.0` supports structural inspection with
+`backend_compatible: false`. Use the original pinned installation to finish or
+review existing work. Do not edit the backend marker or open old storage in the
+new scheduler. If necessary, keep the old evidence and construct a fresh approved
+attempt with the same task ID and accounted exposure. Ordinary learning profiles
+already distinguish SDK versions. No promotion or history migration is required.
+[Personal Pi sessions](sessions.md) have independent storage and lifecycle.

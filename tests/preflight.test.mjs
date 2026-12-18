@@ -45,3 +45,10 @@ test('read workers do not receive write advice and optional effort metadata stay
   assert.ok(!advice.some(value => /Estimate sequential reads and edit operations/.test(value)));
   assert.ok(advice.some(value => /reported as high/.test(value)));
 });
+
+test('after-read advisory uses full packet and honors smaller worker output limits', () => {
+  const models = [{ agent: 'worker', packet_bytes: 50000, max_output_tokens: 16000,
+    rates_for_estimate_usd_per_million: { input: 20, cacheRead: 5, cacheWrite: 20, output: 65 } }];
+  assert.ok(preflightAdvice(plan(), models).some(m => m.includes('$2.0400')));
+  assert.ok(!preflightAdvice(plan({}, { limits: { max_output_tokens: 1000 } }), models).some(m => m.includes('after reading')));
+});

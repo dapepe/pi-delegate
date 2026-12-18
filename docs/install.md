@@ -1,12 +1,12 @@
-# Install pi in Codex and Claude Code
+# Install pi in Codex, Claude Code and Antigravity
 
 The root of this repository is one portable skill named **pi**. This is not a
-Claude plugin and does not replace the native Codex or Claude Code agent.
+Claude plugin and does not replace the native Codex, Claude Code or Antigravity agent.
 
 ## Prerequisites
 
 Use Node.js **22.19.0 or newer** and npm in the same execution environment as the
-host. The SDK remains pinned to **Pi 1.0.0**; no separate global Pi CLI is needed.
+host. The SDK remains pinned to **Pi 1.10.0**; only [interactive sessions](sessions.md) require Pi CLI 1.10.0.
 Inference requires authorization for the chosen route and data, plus its approved
 credential when required. OpenRouter needs an API key; an explicitly configured
 compatible route may use its own environment-variable credential or no authentication.
@@ -17,14 +17,15 @@ Local setup and offline tests do not make inference requests.
 Extract the ZIP or clone this repository, then run from its root:
 
 ```sh
-node scripts/install.mjs --host both
+node scripts/install.mjs --host all
 ```
 
 | Option | Personal destination | Project destination with `--repo /project` |
 | --- | --- | --- |
 | `--host codex` (default) | `~/.agents/skills/pi` | `/project/.agents/skills/pi` |
 | `--host claude-code` (`claude` also accepted) | `~/.claude/skills/pi` | `/project/.claude/skills/pi` |
-| `--host both` | Both personal folders | Both project folders |
+| `--host antigravity` | `~/.agents/skills/pi` (shared) | `/project/.agents/skills/pi` |
+| `--host all` or `--host both` | Both personal folders | Both project folders |
 
 For example:
 
@@ -163,4 +164,4 @@ authority. Read [learning](learning.md) before enabling it.
 [Claude skill locations and command naming](https://code.claude.com/docs/en/skills),
 [Claude shared AGENTS.md import](https://code.claude.com/docs/en/memory#agentsmd),
 [Claude environment configuration](https://code.claude.com/docs/en/env-vars),
-[Pi SDK runtime requirement](https://raw.githubusercontent.com/earendil-works/pi/v1.0.0/packages/agent/package.json).
+[Pi SDK runtime requirement](https://raw.githubusercontent.com/earendil-works/pi/v1.10.0/packages/agent/package.json).

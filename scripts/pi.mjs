@@ -22,8 +22,8 @@ import { needsIncident, tryWriteIncident } from './incidents.mjs';
 
 const HOME = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const DEFAULTS = JSON.parse(fs.readFileSync(path.join(HOME, 'defaults.json'), 'utf8'));
-const SDK_VERSION = '1.0.0';
-const SKILL_VERSION = '1.9.0';
+const SDK_VERSION = '1.10.0';
+const SKILL_VERSION = JSON.parse(fs.readFileSync(path.join(HOME, 'package.json'))).version;
 const API = 'https://openrouter.ai/api/v1';
 const readJson = filename => JSON.parse(fs.readFileSync(filename, 'utf8'));
 function enrichReportArtifacts(runDir, report) {
@@ -731,6 +731,12 @@ function argsOf(argv) {
   return { command, options };
 }
 async function main() {
+  if (process.argv[2] === 'session') {
+    const { sessionMain } = await import('./sessions.mjs');
+    const result = sessionMain(process.argv.slice(3));
+    console.log(typeof result === 'string' ? result : JSON.stringify(result, null, 2));
+    return;
+  }
   if (process.argv[2] === 'durable') {
     const { durableMain } = await import('./durable.mjs');
     const result = await durableMain(process.argv.slice(3));
@@ -760,7 +766,7 @@ async function main() {
     const { learningMain } = await import('./learning.mjs');
     return learningMain(process.argv.slice(3));
   }
-  if (process.argv[2] === 'stats' || process.argv[2] === 'recommend') {
+  if (process.argv[2] === 'insights' || process.argv[2] === 'stats' || process.argv[2] === 'recommend') {
     const { statsMain } = await import('./stats.mjs');
     const result = await statsMain(process.argv.slice(2));
     if (result !== undefined) console.log(typeof result === 'string' ? result : JSON.stringify(result, null, 2));
@@ -777,7 +783,7 @@ async function main() {
   }
   if (command === 'auth') { await authenticate(); return; }
   if (command === 'help') {
-    console.log(`pi\n  setup help (guided provider/model preferences; local)\n  doctor (local setup check; no network)\n  auth (interactive private credential setup)\n  report --out RUN_DIRECTORY [--assessment ASSESSMENT.json]\n  finalize --out RUN_DIRECTORY [--repo ROOT] [--assessment ASSESSMENT.json] [--revise] [--require-complete]\n  models [--config POLICY.json]\n  workflow help (briefs, sequences, bounded loops and host decisions)\n  durable help (opt-in private read-only transcript and host-approved recovery)\n  supervise help (native supervisor receipts and bounded execution)\n  incident --out RUN_DIRECTORY (private structural incident; local)\n  assessment-schema (JSON shape schema; local)\n  validate-assessment --assessment FILE [--out RUN_DIRECTORY] (read-only)\n  check --plan PLAN.json\n  run --plan PLAN.json [--out NEW_DIRECTORY_OUTSIDE_REPO]\n  diagnose --out RUN_DIRECTORY (local stop diagnosis; reads 1.2.0+ artifacts)\n  verify --out RUN_DIRECTORY [--repo REPOSITORY]\n  reconcile --out RUN_DIRECTORY\n  ledger --out RUN_DIRECTORY_OR_PARENT_OF_RUNS (sum several phases; local)\n  stats [--repo ROOT] [--out RUNS] [--period 7d|30d|90d|all] [--format json|markdown] [--tui]\n  recommend --repo ROOT [--out RUNS] --plan PLAN.json [--period 7d|30d|90d|all] [--format json|markdown]\n  learn help (local project learning; no paid calls)\n\nrun is paid inference. check/models/stats/recommend only read local state or query model metadata. No command integrates code.`);
+    console.log(`pi\n  session help (user-operated native Pi sessions and reviewed handoffs)\n  setup help (guided provider/model preferences; local)\n  doctor (local setup check; no network)\n  auth (interactive private credential setup)\n  report --out RUN_DIRECTORY [--assessment ASSESSMENT.json]\n  finalize --out RUN_DIRECTORY [--repo ROOT] [--assessment ASSESSMENT.json] [--revise] [--require-complete]\n  models [--config POLICY.json]\n  workflow help (briefs, sequences, bounded loops and host decisions)\n  durable help (opt-in private read-only transcript and host-approved recovery)\n  supervise help (native supervisor receipts and bounded execution)\n  incident --out RUN_DIRECTORY (private structural incident; local)\n  assessment-schema (JSON shape schema; local)\n  validate-assessment --assessment FILE [--out RUN_DIRECTORY] (read-only)\n  check --plan PLAN.json\n  run --plan PLAN.json [--out NEW_DIRECTORY_OUTSIDE_REPO]\n  diagnose --out RUN_DIRECTORY (local stop diagnosis; reads 1.2.0+ artifacts)\n  verify --out RUN_DIRECTORY [--repo REPOSITORY]\n  reconcile --out RUN_DIRECTORY\n  ledger --out RUN_DIRECTORY_OR_PARENT_OF_RUNS (sum several phases; local)\n  insights [--all-projects | --repo ROOT ...] [--host HOST] [--provider PROVIDER] [--period 7d|30d|90d|all]\n  stats [--repo ROOT] [--out RUNS] [--period 7d|30d|90d|all] [--format json|markdown] [--tui]\n  recommend --repo ROOT [--out RUNS] --plan PLAN.json [--period 7d|30d|90d|all] [--format json|markdown]\n  learn help (local project learning; no paid calls)\n\nrun is paid inference. check/models/stats/recommend only read local state or query model metadata. No command integrates code.`);
     return;
   }
   if (command === 'diagnose') {
@@ -813,8 +819,9 @@ async function main() {
       const policy = workerPolicy(plan.policy, a.limits);
       const limits = runtimeLimits(policy, Math.min(m.max_output_tokens, policy.max_output_tokens));
       const reserve = finalizationReserve(policy);
-      models.push({ agent: a.id, ...m, limits });
       const bytes = a.read_files.reduce((sum, f) => sum + (snapshot.get(f)?.bytes ?? 0), 0);
+      const packet_bytes = bytes + Buffer.byteLength(systemPrompt(plan, a)) + Buffer.byteLength(a.task);
+      models.push({ agent: a.id, ...m, limits, packet_bytes });
       summary.push(`${a.id}: ${m.resolved_model} · effort ${m.requested_effort} → ${m.effective_pi_effort} (${m.effort_mapping}) · ${a.read_files.length} file(s), ${Math.round(bytes / 1024)} KB · ${a.mode} · ${limits.max_turns} request(s), ${limits.max_tool_calls} tool call(s), ${limits.timeout_seconds} s (finishing reserve ${reserve.turns} request(s)/${Math.floor(reserve.seconds)} s)`);
     }
     const advice = preflightAdvice(plan, models);

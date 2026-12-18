@@ -162,3 +162,21 @@ test('Claude Code is propagated through worker prompt, results, and host-only au
 test('plans validate explicit host identity and reject unknown host metadata',()=>{
   const f=fixture();try{assert.equal(validatePlan(f.plan,defaults).orchestrator,'codex');assert.throws(()=>validatePlan({...f.plan,orchestrator:'worker'},defaults));assert.throws(()=>validatePlan({...f.plan,orchestrator_model:[]},defaults));assert.equal(validatePlan({...f.plan,orchestrator:'claude-code'},defaults).orchestrator,'claude-code');}finally{f.cleanup();}
 });
+
+test('Antigravity retains authority in synthetic worker tools and report', async () => {
+  const f = fixture();
+  try {
+    f.plan.orchestrator = 'antigravity';
+    const d = dependencies(f.plan, async a => {
+      assert.match(a.o.initialState.systemPrompt, /reporting to Antigravity/);
+      await a.request(); await a.finish();
+      const tool = a.o.initialState.tools.find(t => t.name === 'submit_result');
+      const result = await tool.execute('s', submission());
+      assert.match(result.content[0].text, /Antigravity only/);
+    });
+    const { report } = await executeJob(f.plan, f.out, d);
+    assert.equal(report.agents[0].status, 'completed');
+    assert.match(report.integration_authority, /Antigravity only/);
+    assert.match(fs.readFileSync(path.join(f.out, 'report.md'), 'utf8'), /excludes Antigravity/);
+  } finally { f.cleanup(); }
+});
